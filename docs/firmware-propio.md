@@ -15,7 +15,7 @@ verificó y qué no. Para escribir efectos nuevos, ver [`firmware/README.md`](..
 | | |
 |---|---|
 | **Cabs IR del usuario** | Cada "cab IR" es un modelo de cab nuevo (`HD Cab: <nombre>`) con hasta 8 IR, una por posición de micrófono del pedal. Convolución de 384 coeficientes (8 ms a 48 kHz) en SIMD: 3,3 % del DSP. Funcionan en el amplificador A y en el B a la vez. |
-| **Efectos nuevos** | Modelos de efecto escritos en ensamblador SHARC, con perillas propias (curvas de 9 puntos). Ejemplos incluidos: *Decimador* (lo-fi) y *Ganancia limpia* (plantilla generada por `nuevo_efecto.py`). |
+| **Efectos nuevos** | Modelos de efecto escritos en ensamblador SHARC, con perillas propias (curvas de 9 puntos). Incluidos: **Centavo** y **Obsesivo** (overdrives inspirados en un Klon Centaur y un Fulltone OCD) y **Cielo** (reverb modulada inspirada en las de un Strymon BigSky); ejemplos: *Decimador* y *Ganancia limpia*. Ver [Efectos incluidos](#efectos-incluidos). |
 | **IR en vivo** | Comando USB 0x04 "paso al DSP": el editor manda una IR nueva al cab IR que suena, sin reflashear (dura hasta recargar el preset). |
 | **Nada de pago** | La tabla L6TH y los modelos de los paquetes de pago no se modifican ni se habilitan. Todos los modelos de Line 6 siguen igual. |
 
@@ -90,6 +90,29 @@ Si se corta mientras escribe el programa principal, el cargador de arranque ve l
 copia 2 (que no se toca): se puede reintentar. Si se corta escribiendo la tabla de modelos, el pedal detecta al
 arrancar que su suma no coincide con la registrada (comportamiento de Line 6, no probado aquí). En el peor caso, el
 ARM se puede reprogramar por JTAG.
+
+## Efectos incluidos
+
+Aparecen en el selector de pedales del editor (marcados *Custom firmware*) cuando están activados en la biblioteca
+(menú *IR cabs (HD Desktop)…* → *Effects in the firmware*). Usan la ficha de un modelo de Line 6 como "donante":
+el pedal muestra las perillas de ese modelo, que aquí controlan otra cosa.
+
+| Modelo | Paquete | Donante | Perillas |
+|---|---|---|---|
+| **Centavo** (tipo Klon) | `overdrive` | Screamer | Drive (ganancia ×1–×50 y mezcla limpia → saturada), Bass (corte 400–40 Hz), Tone (1,5–12 kHz), Treble (brillo), Output |
+| **Obsesivo** (tipo OCD) | `overdrive` | Screamer | Drive (×2–×200, recorte asimétrico), Bass (300–30 Hz), Tone (0,8–8 kHz), Treble, Output |
+| **Cielo** (tipo BigSky) | `cielo` | Hall | Decay (≈1–20 s), Predelay (5–200 ms), Tone (amortiguación 1,5–12 kHz), Mix |
+
+- **Overdrive** (143 instrucciones, 1,06 % del DSP): paso alto de entrada, recorte cúbico suave con antialiasing de
+  primer orden (ADAA), tono con inclinación, mezcla limpia/saturada y bloqueo de continua. Los dos modelos comparten
+  el motor y difieren en sus curvas y parámetros fijos (`"fijos"` en `efecto.json`).
+- **Cielo** (187 instrucciones, 3,4 % del DSP sin contar la latencia de la SDRAM): predelay, 4 difusores pasa-todo y
+  una red de 4 líneas (FDN, mezcla de Hadamard) con lectura modulada por un LFO lento (interpolación lineal) y
+  amortiguación de agudos. Usa un anillo de 32 K palabras en la SDRAM: la inicialización del sub-bloque devuelve
+  `R0 = 32` bloques de 1 K y lee el primero en `DM(0xA, I1)` — el mismo mecanismo que las reverbs de Line 6 (la Hall
+  pide ~90 bloques). El motor los reparte uno tras otro, así que no pisa la memoria de otros efectos del preset.
+- Con IR + overdrives + Cielo quedan 17 de las 512 instrucciones libres. Los ejemplos *Decimador* y *Ganancia
+  limpia* usan la misma memoria y no se pueden combinar con ellos (el constructor y la app lo impiden).
 
 ## Cómo funciona (resumen técnico)
 

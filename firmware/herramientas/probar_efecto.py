@@ -21,6 +21,8 @@ C = 333e6 * 16 / 48000                            # instrucciones disponibles po
 
 def num(v): return int(v, 16) if isinstance(v, str) else int(v)
 
+SDRAM_BLOQUE = 0x800
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('carpeta'); ap.add_argument('--param', action='append', default=[])
@@ -43,8 +45,12 @@ def main():
     s.load_bin(os.path.join(a.carpeta, man['codigo']['archivo']), num(man['codigo']['org']))
     est = int(a.estado, 16)
     for k in range(tam): L.sim_dm_write(est + k, 0)
-    s.set('B0', est); s.set('R8', f2u(1.0)); s.call(f_inic)
-    pide = s.get('R0'); assert pide == 0, f'inic pide {pide} bloques de SDRAM: este banco no lo admite'
+    # registro de la instancia (I1): DM(0xA) = primer bloque de 1K libre en la SDRAM, como hace el motor de Line 6
+    reg = est + 0x100; L.sim_dm_write(reg + 0xA, SDRAM_BLOQUE)
+    for k in range(0x8000): L.sim_dm_write((SDRAM_BLOQUE << 10) + k, 0x7FC00000)     # basura: inic debe limpiar
+    s.set('B0', est); s.set('B1', reg); s.set('R8', f2u(1.0)); s.call(f_inic, 50_000_000)
+    pide = s.get('R0'); assert pide <= 96, f'inic pide {pide} bloques de SDRAM (la Hall de Line 6 usa ~90)'
+    if pide: print(f'SDRAM: {pide} bloques de 1K ({pide * 1024} palabras) desde {SDRAM_BLOQUE << 10:#x}')
     for k, v in sorted(params.items()):
         s.set('B0', est); s.set('R1', k); s.set('R0', f2u(v)); s.call(f_param)
 

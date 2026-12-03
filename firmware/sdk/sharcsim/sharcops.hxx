@@ -954,6 +954,18 @@ void adsp21062_device::COMPUTE_PEX(uint32_t opcode)
 					case 0xc9:      compute_fix(rn, rx); break;
 					case 0xca:      compute_float(rn, rx); break;
 					case 0xd9:      compute_fix_scaled(rn, rx, ry); break;
+					case 0xcd: case 0xdd:                       /* ADAPTADOR: Rn = TRUNC Fx [BY Ry]: hacia cero, con saturación */
+					{
+						SHARC_REG v; v.r = op == 0xdd ? SCALB(m_core->r[rx], ry) : REG(rx);
+						float const t = truncf(v.f);
+						int32_t const i = IS_FLOAT_NAN(v.r) ? (v.r >> 31 ? INT32_MIN : INT32_MAX)
+							: t >= 2147483648.0f ? INT32_MAX : t < -2147483648.0f ? INT32_MIN : int32_t(t);
+						CLEAR_ALU_FLAGS(); SET_FLAG_AN(i); SET_FLAG_AZ(i);
+						m_core->astat |= (IS_FLOAT_NAN(REG(rx))) ? AI : 0;
+						m_core->astat |= AF;
+						REG(rn) = i;
+						break;
+					}
 					case 0xda:      compute_float_scaled(rn, rx, ry); break;
 					case 0xe0:      compute_fcopysign(rn, rx, ry); break;
 					case 0xe1:      compute_fmin(rn, rx, ry); break;

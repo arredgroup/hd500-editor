@@ -39,11 +39,11 @@ test('Thumb BL encoding matches the original firmware call', () => {
 });
 
 test('effect packages load, symbols resolve, and the default set fits in the free DSP RAM', () => {
-  const list = listEffects(); assert.ok(['conv_ir', 'decimador', 'overdrive'].every(id => list.some(e => e.id === id)));
+  const list = listEffects(); assert.ok(['conv_ir', 'decimador', 'overdrive', 'cielo'].every(id => list.some(e => e.id === id)));
   const all = list.map(e => loadEffect(join(EFFECTS_DIR, e.id)));
   for (const e of all) for (const { words } of e.entries) assert.ok(words.every(Number.isInteger));
   // conjunto por defecto: convolución de IR + overdrives (los ejemplos decimador/ganancia comparten memoria con ellos)
-  const fx = all.filter(e => ['conv_ir', 'overdrive'].includes(e.id));
+  const fx = all.filter(e => ['conv_ir', 'overdrive', 'cielo'].includes(e.id));
   const bl = readBlocks(extraBlocks(fx.map(e => ({ org: e.org, code: e.code })), fx.flatMap(e => e.entries)));
   assert.equal(bl.filter(b => b.t === 5).length, fx.length);
   assert.deepEqual(listEffects().find(e => e.id === 'overdrive').models.map(m => m.name), ['Centavo', 'Obsesivo']);
@@ -142,8 +142,10 @@ test('build a custom firmware from the official .phf', { skip: !PHF || !existsSy
   b.secs.forEach((s, i) => { if (s.type === 6 && s.h[3] === 0x77) assert.ok(s.data.equals(a.secs[i].data)); });
   assert.throws(() => buildFirmware(r.data, { effects: ['conv_ir'] }), /not supported/);   // no se parchea dos veces
   // un paquete con varios modelos (Centavo y Obsesivo sobre el mismo motor) y paquetes que comparten memoria
-  const od = buildFirmware(official, { effects: ['conv_ir', 'overdrive'] });
-  assert.deepEqual(od.ids.effects.map(e => [e.id, e.name, e.donor]), [[0x020500F0, 'Centavo', 0x0205000E], [0x020500F1, 'Obsesivo', 0x0205000E]]);
+  const od = buildFirmware(official, { effects: ['conv_ir', 'overdrive', 'cielo'] });
+  assert.deepEqual(od.ids.effects.map(e => [e.id, e.name, e.donor]),
+    [[0x020500F0, 'Centavo', 0x0205000E], [0x020500F1, 'Obsesivo', 0x0205000E], [0x020400F0, 'Cielo', 0x02040021]]);
+  assert.ok(od.report.some(l => /\b(\d+) custom instructions \((\d+) free\)/.test(l) && +RegExp.$1 + +RegExp.$2 === 512));
   const td = new L6TD(readL6ia(readPhf(od.data).image).secs.find(x => x.data.readUInt32LE(0) === 0x4C365444).data);
   assert.ok(td.ids().has(0x020500F0) && td.ids().has(0x020500F1));
   assert.throws(() => buildFirmware(official, { effects: ['overdrive', 'decimador'] }), /same DSP program memory/);

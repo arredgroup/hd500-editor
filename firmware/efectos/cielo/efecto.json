@@ -1,0 +1,148 @@
+{
+  "id": "cielo",
+  "nombre": "Reverb Cielo",
+  "version": 1,
+  "tipo": "fx",
+  "fuente": "cielo.asm",
+  "descripcion": "Reverb modulada inspirada en las de un Strymon BigSky: predelay, 4 difusores y una red de 4 líneas con modulación lenta y amortiguación de agudos.",
+  "plantillas": [
+    {
+      "tipo": "modelo",
+      "id": "0x815",
+      "entrada": [
+        "0x90671",
+        "@ci_modelo",
+        "0x9075B",
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "tipo": "subbloque",
+      "id": "0x10F",
+      "entrada": [
+        "@ci_param",
+        "@ci_inic",
+        "@ci_proceso",
+        72,
+        0,
+        8
+      ]
+    }
+  ],
+  "codigo": {
+    "archivo": "cielo.bin",
+    "org": "0x93F30",
+    "instrucciones": 187,
+    "sha256": "826c3b56cf6bf357439e87af0ab702dbdf105739271668675fd476b21cf90b25"
+  },
+  "simbolos": {
+    "ci_proceso": "0x93F30",
+    "ci_lfo": "0x93F55",
+    "ci_ap": "0x93F74",
+    "ci_lin": "0x93F8A",
+    "ci_esc": "0x93FB0",
+    "ci_fin": "0x93FB3",
+    "ci_param": "0x93FB6",
+    "ci_inic": "0x93FB9",
+    "ci_cero": "0x93FC0",
+    "ci_seg": "0x93FD9",
+    "ci_modelo": "0x93FE0"
+  },
+  "modelos_l6td": [
+    {
+      "id": "0x020400F0",
+      "nombre": "Cielo",
+      "donante": "0x02040021",
+      "nota_donante": "Ficha de Hall: el pedal muestra Decay, Predelay, Tone y Mix.",
+      "controles": [
+        {
+          "control": 1,
+          "nombre": "Decay (1 a 20 s)",
+          "param": 1,
+          "puntos": [
+            0.31566,
+            0.364427,
+            0.402267,
+            0.430543,
+            0.451133,
+            0.46586,
+            0.476265,
+            0.483555,
+            0.488633
+          ]
+        },
+        {
+          "control": 2,
+          "nombre": "Predelay (5 a 200 ms)",
+          "param": 2,
+          "puntos": [
+            240.0,
+            1410.0,
+            2580.0,
+            3750.0,
+            4920.0,
+            6090.0,
+            7260.0,
+            8430.0,
+            9600.0
+          ]
+        },
+        {
+          "control": 3,
+          "nombre": "Tone (1.5 a 12 kHz)",
+          "param": 3,
+          "puntos": [
+            0.178275,
+            0.2248,
+            0.281234,
+            0.348346,
+            0.426135,
+            0.513352,
+            0.607022,
+            0.702175,
+            0.79212
+          ]
+        },
+        {
+          "control": 5,
+          "nombre": "Mix -> húmeda",
+          "param": 5,
+          "puntos": [
+            0.0,
+            0.1375,
+            0.275,
+            0.4125,
+            0.55,
+            0.55,
+            0.55,
+            0.55,
+            0.55
+          ]
+        },
+        {
+          "control": 5,
+          "nombre": "Mix -> seca",
+          "param": 6,
+          "puntos": [
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            0.75,
+            0.5,
+            0.25,
+            0.0
+          ]
+        }
+      ],
+      "fijos": {
+        "4": 0.62,
+        "7": 12.0,
+        "8": 0.0016755
+      }
+    }
+  ]
+}

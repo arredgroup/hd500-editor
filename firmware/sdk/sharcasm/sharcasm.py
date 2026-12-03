@@ -143,9 +143,9 @@ def encode_compute(text):
         total += n
     # Operaciones de un solo operando (RECIPS, RSQRTS, ABS...): el campo Ry (bits 3..0) no se usa ni se muestra.
     # Si todas las codificaciones válidas difieren SÓLO en ese campo, son equivalentes: se elige Ry = Rx.
-    m1 = re.fullmatch(r'F(\d+) = (RECIPS|RSQRTS|ABS|MANT|LOGB) F(\d+)', text)
+    m1 = re.fullmatch(r'[FR]\d+ = (RECIPS|RSQRTS|ABS|MANT|LOGB|TRUNC|FIX|FLOAT|PASS|-)\s?[FR](\d+)', text)
     if total > 1 and m1 and len(todos) == total and len({c & ~0xF for c in todos}) == 1:
-        rx = int(m1.group(3)); elegido = (todos[0] & ~0xF) | rx
+        rx = int(m1.group(2)); elegido = (todos[0] & ~0xF) | rx
         if elegido in todos: _COMP_CACHE[text] = elegido; return elegido
     if total == 0:
         e = AsmError(f'no encontré codificación para el cálculo "{text}"')
