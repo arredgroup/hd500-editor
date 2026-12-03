@@ -55,7 +55,7 @@ export async function launchZadig() {
   return { started: true };
 }
 
-export const UDEV_RULE = 'SUBSYSTEM=="usb", ATTR{idVendor}=="0e41", ATTR{idProduct}=="414d|4159", MODE="0666", TAG+="uaccess"';
+export const UDEV_RULE = 'SUBSYSTEM=="usb", ATTR{idVendor}=="0e41", ATTR{idProduct}=="414d|4159|4156", MODE="0666", TAG+="uaccess"';
 export const udevInstalled = () => ['/etc/udev/rules.d/99-line6-hd500.rules', '/lib/udev/rules.d/99-line6-hd500.rules', '/usr/lib/udev/rules.d/99-line6-hd500.rules'].some(existsSync);
 
 /** Linux: instala a regra udev pedindo a senha pelo polkit (pkexec). Conteúdo constante. */

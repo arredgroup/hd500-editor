@@ -1,0 +1,8 @@
+{
+ "_nota": "Generado por parche_arm.py --verificar a partir de FUENTE (keystone). Lo usan parche_arm.py y core/firmware/arm.mjs.",
+ "version": 2,
+ "codigo": "70b50c680d1d144e3668002e0bd0002c09d0124a944206d828680435314600f005f8013cf8d170bc01bc0047084770b504460b4e0b4900f00ef80c480c4900f00af8084988002018074a511a00f003f870bc01bc00473047a85900404c040000017c588097c000001ac200000000000000000000",
+ "off_paso": 0,
+ "off_envio": 46,
+ "off_lit_extra": 108
+}

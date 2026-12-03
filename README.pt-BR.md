@@ -1,5 +1,8 @@
 # HD500 Editor
 
+> **Fork: firmware próprio para a POD HD Desktop (experimental).** Gera, a partir do `.phf` oficial, um firmware com cabs de IR próprios, efeitos novos em assembly SHARC e teste de IR ao vivo por USB. Nada pago é tocado. Documentação (espanhol): [docs/firmware-propio.md](docs/firmware-propio.md) · SDK: [firmware/README.md](firmware/README.md).
+
+
 **Um editor livre e aberto para o Line 6 POD HD500 e HD500X.** Como o software oficial não é mais mantido, a comunidade pode manter este pedal vivo.
 Funciona em Linux, Windows e macOS, fala com o pedal direto por USB e vai além do editor original.
 

@@ -3,3 +3,11 @@ dist
 backups
 build/win/zadig.exe
 tools/sources/
+
+# firmware propio: nunca subir datos de Line 6 ni binarios compilados
+*.phf
+*.pkg
+flash*.bin
+firmware/**/*.so
+firmware/**/*.dylib
+__pycache__/

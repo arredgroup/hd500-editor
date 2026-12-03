@@ -3,7 +3,11 @@ import { createServer } from 'http';
 import { readFileSync, existsSync, mkdirSync, writeFileSync, unlinkSync } from 'fs';
 import { pathToFileURL } from 'url';
 import { Pod, SETS, PRESETS_PER_SET } from '../core/device.mjs';
-import { deviceVisible } from '../core/transport.mjs';
+import { deviceVisible, prepareDevice, openDevice } from '../core/transport.mjs';
+import { buildFirmware } from '../core/firmware/construir.mjs';
+import { listEffects } from '../core/firmware/efectos.mjs';
+import { irFromWav } from '../core/firmware/ir.mjs';
+import { irWords, passthroughFrames, CAB_SLOT } from '../core/firmware/vivo.mjs';
 import { DemoPod } from './demo-device.mjs';
 const DEMO = !!process.env.HD500_DEMO; // pedal simulado, sem hardware
 import { sanitize } from './limits.mjs';
@@ -271,6 +275,32 @@ const routes = {
     emit('mcp', { enabled }); if (!enabled) emit('ai', { status: null });
     return { enabled };
   },
+  // --- firmware propio (POD HD Desktop) --------------------------------------------------------------
+  // Construir no toca el pedal: el usuario aporta el .phf oficial y se devuelve uno nuevo para instalarlo
+  // con el actualizador de Line 6. Ver docs/firmware-propio.md.
+  'GET /api/firmware/effects': async () => listEffects(),
+  'POST /api/firmware/build': async ({ phf, effects = [], cabs = [] }) => {
+    if (typeof phf !== 'string' || !phf) throw new Error('missing official firmware file (.phf)');
+    if (!Array.isArray(effects) || effects.some(e => typeof e !== 'string' || !/^[\w-]+$/.test(e))) throw new Error('invalid effect list');
+    if (!Array.isArray(cabs) || cabs.length > 16) throw new Error('invalid IR cab list (at most 16)');
+    const list = cabs.map(c => {
+      const name = String(c?.name ?? '').trim().slice(0, 31); if (!name) throw new Error('each IR cab needs a name');
+      if (!Array.isArray(c.irs) || !c.irs.length || c.irs.length > 8) throw new Error(`IR cab "${name}": 1 to 8 WAV files`);
+      return { name, irs: c.irs.map(w => irFromWav(Buffer.from(String(w), 'base64'))) };
+    });
+    const r = buildFirmware(Buffer.from(phf, 'base64'), { effects, cabs: list });
+    return { data: r.data.toString('base64'), report: r.report, ids: r.ids };
+  },
+  // Carga en vivo de una IR en el cab IR que suena (camino A o B). Necesita el firmware propio instalado.
+  'POST /api/firmware/live-ir': async ({ path = 'A', wav }) => {
+    const slot = CAB_SLOT[path]; if (!slot) throw new Error('path must be A or B');
+    if (typeof wav !== 'string' || !wav) throw new Error('missing WAV');
+    const frames = passthroughFrames(irWords(slot, irFromWav(Buffer.from(wav, 'base64'))));
+    if (DEMO) return { ok: true, frames: frames.length, demo: true };
+    if (pod) await pod.passthrough(frames);
+    else { await prepareDevice(); const dev = await openDevice(); try { for (const f of frames) { await dev.send(f); await wait(20); } } finally { await dev.close(); } }
+    return { ok: true, frames: frames.length };
+  },
   'GET /api/globals': async () => pod.globals(),
   // read-only probe of a wider id range (finding where the pedal keeps settings we have not located yet)
   'POST /api/globals/probe': async ({ from = 0, to = 0x3f }) => pod.globals(Array.from({ length: Math.max(0, Math.min(to, 0xff) - from + 1) }, (_, i) => from + i)),
@@ -286,6 +316,7 @@ export async function handleRequest(req, res) {
   const url = new URL(req.url, 'http://x'), key = `${req.method} ${url.pathname}`;
   try {
     const denied = guard(req); if (denied) return json(res, 403, { error: denied });
+    if (key.startsWith('POST /api/firmware/') && req.headers['x-hd500-actor'] === 'ai') return json(res, 403, { error: 'firmware tools are only available from the app window' });
     if (key === 'POST /api/driver/install' && req.headers['x-hd500-actor'] === 'ai') return json(res, 403, { error: 'driver installation is only available from the app window' });
     // Com o MCP desligado a IA só enxerga o catálogo e o próprio estado do interruptor; o resto é recusado.
     if (!mcpEnabled && req.headers['x-hd500-actor'] === 'ai' && key !== 'GET /api/catalog' && key !== 'GET /api/mcp')
@@ -298,7 +329,7 @@ export async function handleRequest(req, res) {
       if (editing) { try { sanitize(body, preset); } catch (e) { return json(res, 400, { error: e.message }); } }
       if (editing && body.gesture != null && !['start', 'move', 'end'].includes(body.gesture)) throw new Error('invalid gesture');
       const run = async () => {
-        const needsPod = !/catalog|reconnect|disconnect|backups\/detailed|backups$|diagnose|api\/ai$|api\/mcp$|driver\/install$|state$/.test(key);
+        const needsPod = !/catalog|reconnect|disconnect|backups\/detailed|backups$|diagnose|api\/ai$|api\/mcp$|driver\/install$|state$|api\/firmware\//.test(key);
         if (needsPod) await connect();
         if (editing) sanitize(body, preset); // revalida contra o preset atual: uma troca de modelo/preset pode ter rodado antes desta edição
         try { return await routes[key](body); }

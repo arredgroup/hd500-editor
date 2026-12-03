@@ -5,6 +5,13 @@
 **A free, open editor for the Line 6 POD HD500 and HD500X** — now that the official software is no longer maintained, the community can keep this pedal alive.
 Runs on Linux, Windows and macOS, talks to the pedal directly over USB, and goes beyond the original editor.
 
+> **Fork: custom firmware for the POD HD Desktop (experimental).** This fork adds a firmware builder: from the
+> official `.phf` you supply, it produces one with **your own IR cabs** (384-tap convolution on the DSP, 8 IRs per cab,
+> one per mic position), **new effects written in SHARC assembly** (SDK with assembler, simulator and examples), and a
+> USB command to audition IRs live. Line 6's DSP program and paid content are untouched. Verified in emulation only.
+> 🇪🇸 Docs: [docs/firmware-propio.md](docs/firmware-propio.md) · SDK: [firmware/README.md](firmware/README.md) ·
+> App: *File ▸ Custom firmware (HD Desktop)…* · CLI: `node tools/build-firmware.mjs firm.phf out.phf --ir "Name:a.wav"`
+
 🇧🇷 [Leia em português](README.pt-BR.md)
 
 ![HD500 Editor](docs/img/editor.png)

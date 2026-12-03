@@ -1,0 +1,60 @@
+{
+  "id": "conv_ir",
+  "nombre": "IR de usuario (convolución)",
+  "version": 1,
+  "tipo": "cab-ir",
+  "fuente": "conv_ir.asm",
+  "descripcion": "Convolución SIMD de 384 coeficientes. Cada 'cab IR' del firmware lleva 8 IR (una por micrófono). Coste medido: 3,3 % del DSP.",
+  "plantillas": [
+    {
+      "tipo": "modelo",
+      "id": "0x802",
+      "entrada": [
+        "0x90671",
+        "@conv_modelo",
+        "0x9075B",
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "tipo": "subbloque",
+      "id": "0x106",
+      "entrada": [
+        "@conv_param",
+        "@conv_inic",
+        "@convs_proceso",
+        416,
+        0,
+        384
+      ]
+    }
+  ],
+  "ir": {
+    "coeficientes": 384,
+    "clave_coef": "0x20000400",
+    "modelo_dsp": "0x802",
+    "cab_donante": "0x0107000E",
+    "cab_id_inicial": "0x01070017"
+  },
+  "codigo": {
+    "archivo": "conv_ir.bin",
+    "org": "0x93E00",
+    "instrucciones": 152,
+    "sha256": "d218fac08732ecc0cb129ab98f333eb59526f7b0923bd71c6bfc2b23c690d2b9"
+  },
+  "simbolos": {
+    "convs_proceso": "0x93E00",
+    "copia": "0x93E21",
+    "mac": "0x93E31",
+    "salida": "0x93E3A",
+    "mueve": "0x93E4D",
+    "convs_init": "0x93E64",
+    "cero": "0x93E71",
+    "conv_modelo": "0x93E75",
+    "conv_inic": "0x93E80",
+    "conv_param": "0x93E8B",
+    "fuera": "0x93E95"
+  }
+}

@@ -1,0 +1,115 @@
+# Firmware propio para la POD HD Desktop (experimental)
+
+> **English summary.** This fork adds a builder that takes the *official* POD HD Desktop firmware file (`.phf`,
+> supplied by you) and produces a new one with: user IR cabs (384-tap SIMD convolution on the SHARC DSP, ~3.3 % DSP
+> each), new effect models written in SHARC assembly, and a USB passthrough command to audition IRs live. Line 6's
+> DSP program and paid content are left untouched; code and models are only *added*. Everything was verified in
+> emulation (ARM bootloader + ARM firmware in Unicorn, DSP in a MAME-derived SHARC simulator), **not yet on real
+> hardware**. See "Riesgos" before flashing.
+
+Este documento explica qué hace el firmware propio, cómo generarlo e instalarlo, cómo volver al oficial, qué se
+verificó y qué no. Para escribir efectos nuevos, ver [`firmware/README.md`](../firmware/README.md).
+
+## Qué añade
+
+| | |
+|---|---|
+| **Cabs IR del usuario** | Cada "cab IR" es un modelo de cab nuevo (`HD Cab: <nombre>`) con hasta 8 IR, una por posición de micrófono del pedal. Convolución de 384 coeficientes (8 ms a 48 kHz) en SIMD: 3,3 % del DSP. Funcionan en el amplificador A y en el B a la vez. |
+| **Efectos nuevos** | Modelos de efecto escritos en ensamblador SHARC, con perillas propias (curvas de 9 puntos). Ejemplos incluidos: *Decimador* (lo-fi) y *Ganancia limpia* (plantilla generada por `nuevo_efecto.py`). |
+| **IR en vivo** | Comando USB 0x04 "paso al DSP": el editor manda una IR nueva al cab IR que suena, sin reflashear (dura hasta recargar el preset). |
+| **Nada de pago** | La tabla L6TH y los modelos de los paquetes de pago no se modifican ni se habilitan. Todos los modelos de Line 6 siguen igual. |
+
+NAM (Neural Amp Modeler) no es viable en este DSP: un modelo NAM "nano" necesita varias veces la capacidad total del
+ADSP-21369 a 48 kHz. Las IR sí caben.
+
+## Generar el firmware
+
+Necesitas el `.phf` oficial de tu pedal (el que instala Line 6 Monkey / el actualizador; el repositorio **no** lo
+incluye). Desde el editor: **Archivo ▸ Custom firmware (HD Desktop)…**
+
+1. Elige el `.phf` oficial.
+2. Activa los efectos que quieras (comparten 512 instrucciones de RAM de programa libres en el DSP).
+3. Añade cabs IR: 1 a 8 WAV por cab (cualquier frecuencia de muestreo y formato PCM/float; se pasan a 48 kHz con el
+   mismo filtro que `scipy.signal.resample_poly`, se recortan a 384 muestras con un final suave y se normalizan a
+   energía 1, para que todas suenen al mismo nivel).
+4. **Build firmware** guarda `<nombre>-custom.phf` y muestra el informe de verificación.
+
+Desde la terminal (misma lógica, en JavaScript o en la referencia en Python, que producen la misma imagen byte a byte):
+
+```sh
+node tools/build-firmware.mjs firm.phf mio.phf --efecto conv_ir --efecto decimador --ir "Mi 4x12:mic1.wav,mic2.wav"
+python3 firmware/herramientas/fwbuild.py firm.phf mio.phf \
+  --efecto firmware/efectos/conv_ir --efecto firmware/efectos/decimador \
+  --ir "Mi 4x12:mic1.wav,mic2.wav,mic3.wav"
+```
+
+## Instalar y volver atrás
+
+1. Guarda una copia del `.phf` oficial.
+2. Instala el `.phf` generado con el actualizador de Line 6 ("flash from file"), igual que una actualización normal.
+3. Los cabs IR aparecen en la lista de cabs del pedal (y en el editor oficial como modelos desconocidos); los efectos
+   nuevos, en la categoría del modelo "donante" (el Decimador junto a los moduladores).
+
+Para volver: instala el `.phf` oficial del mismo modo. Si el firmware nuevo no arrancara, el cargador de arranque
+del pedal usa la **copia 2** del programa ARM (que no se toca) cuando la suma de la copia 1 es incorrecta; como
+último recurso, el ARM se puede reprogramar por JTAG.
+
+## Cómo funciona (resumen técnico)
+
+El `.phf` es un contenedor IFF (`FORM`/`L6FF`: `HEAD` con MD5, `dinf`, `data` comprimido con zlib) que lleva una
+imagen `L6IA` con 15 secciones; cada sección lleva la suma de sus palabras y una suma de sumas parciales. Sólo se
+cambian **dos** secciones:
+
+**1. Copia 1 del programa ARM** (LPC2220, enlazada en `0x80580000`). Se añade código Thumb tras el final de la imagen
+(la flash está libre hasta `0x5FC000`, donde empieza L6TH):
+- `paso_dsp`: el comando USB 0x04 era un manejador vacío (`bx lr`); ahora reenvía la carga `[n, palabras…]` (n ≤ 1100) al
+  DSP por SPI con la función de envío del propio ARM.
+- `envio_dsp`: al arrancar, el ARM manda al DSP su programa (formato de carga de ADI) en una llamada; esa llamada se
+  sustituye por: flujo original hasta antes de `FINAL_INIT` → **nuestros bloques** → `FINAL_INIT` y tabla de vectores
+  originales. Los bytes del programa DSP de Line 6 no cambian; sólo se insertan bloques.
+- Firma `L6IRPASO` + versión, tamaño y suma de la copia.
+
+**2. Tabla de modelos L6TD.** Se añaden entradas (los índices de las categorías afectadas se reubican al final):
+- cab IR: descripción `HD Cab:` + receta compuesta `DCS6` con 8 variantes (una por micrófono: modelo DSP `0x802`
+  + 384 pares *coeficiente*) y las variantes 8/9 copiadas de un cab existente.
+- efecto: descripción clonada del modelo donante (nombres de perillas que muestra el pedal), id y nombre propios, y
+  receta `DMS6` con el modelo DSP del efecto y una curva de 9 puntos por perilla.
+
+**En el DSP** (ADSP-21369) el código propio vive en la única RAM de programa libre, `0x93E00–0x93FFF` (512
+instrucciones; el código de Line 6 termina en `0x93DF2`). Los efectos se enganchan al **motor de modelos** de Line 6
+mediante entradas vacías de sus tablas de plantillas en SDRAM: una plantilla de *modelo* (constructor que encadena
+sub-bloques) y una de *sub-bloque* (`[parámetro, inicialización, proceso, tamaño de estado, …]`). El motor reserva el
+estado, llama a la inicialización, aplica los parámetros de la receta y llama al proceso cada 16 muestras.
+
+La convolución guarda los coeficientes en la posición *compañera* del cab que Line 6 nunca usa (camino A →
+`0xC18B8`, camino B → `0xE0415`): están en otro bloque de RAM que la historia, sin conflictos de acceso, y así ambos
+amplificadores pueden tener IR a la vez.
+
+## Qué se verificó (sin hardware)
+
+`firmware/pruebas/e2e.py` (necesita tu `.phf` y un volcado de la flash de tu pedal; ninguno se distribuye):
+
+| Paso | Resultado |
+|---|---|
+| Cargador de arranque emulado (Unicorn) con la flash nueva | salta a la copia 1 (`0x80580010`); con la copia 1 corrupta, a la copia 2 |
+| ARM emulado manda el programa al DSP | 50 032 palabras = original + 342 de bloques propios; memoria resultante idéntica salvo lo previsto |
+| ARM emulado carga un preset con el cab IR (cada micrófono) | elige la variante correcta y manda la receta al DSP |
+| DSP simulado arrancado con ese flujo | salida = convolución NumPy a **−132 dB**; 3,3 % del DSP |
+| IR en vivo (2 tramas USB, 1152 palabras) | salida = nueva IR a **−133 dB** |
+| Decimador / Ganancia en un bloque FX del preset | salida = `referencia.py` a −90 / −96 dB (límite: el motor evalúa las curvas con ~2⁻¹⁵ de precisión) |
+| Con dos amplificadores | ambos caminos con IR, −130 dB cada uno |
+| Cab de Line 6 sonando junto al cab IR | salida del cab de Line 6 idéntica bit a bit |
+| Constructor JS vs Python | misma imagen byte a byte (incluido el remuestreo de WAV) |
+| Comando 0x04 (casos límite: n = 0, n > 1100, envío aún no listo) | correcto; pila equilibrada |
+
+## Riesgos y límites conocidos
+
+- **No probado en el pedal real.** El simulador cuenta instrucciones, no ciclos; los accesos SIMD a direcciones
+  impares y la temporización reales podrían diferir.
+- El actualizador de Line 6 podría rechazar secciones más grandes que las oficiales (la copia ARM crece ~2 KB; L6TD
+  ~25 KB por cab IR). Se comprueba al instalar.
+- La pantalla del pedal muestra los nombres de perilla del modelo donante, no los del efecto.
+- Las ids de plantilla libres y las direcciones dependen de la versión de firmware: el constructor verifica que todo
+  esté libre en **tu** `.phf` y se niega si algo no cuadra (también si el `.phf` ya era propio).
+- Soporte USB de la POD HD Desktop (`0e41:4156`) en el editor: experimental, sólo para la carga de IR en vivo; la
+  edición de presets del HD500 no está verificada en la Desktop.

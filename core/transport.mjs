@@ -5,9 +5,15 @@ import net from 'net';
 import { EventEmitter } from 'events';
 const { findByIds } = createRequire(import.meta.url)('usb');
 
-export const VID = 0x0e41, PID = 0x414d, PID_X = 0x4159, PIDS = [PID, PID_X], CHUNK = 60;
+export const VID = 0x0e41, PID = 0x414d, PID_X = 0x4159, CHUNK = 60;
+// POD HD Desktop (0e41:4156): EXPERIMENTAL, sólo para el firmware propio (carga de IR en vivo, comando 0x04).
+// El protocolo de edición de presets del HD500 no está verificado en la Desktop.
+export const PID_DESKTOP = 0x4156;
+export const PIDS = [PID, PID_X, PID_DESKTOP];
 /** Modelos aceitos. Envio sempre em pacotes de 60 bytes de dados: o HD500 descarta pacotes maiores; o HD500X aceita os dois. */
 const findPod = () => { for (const p of PIDS) { const d = findByIds(VID, p); if (d) return d; } return null; };
+/** ¿Hay una POD HD Desktop conectada? */
+export const desktopVisible = () => !!findByIds(VID, PID_DESKTOP);
 
 /** O pedal está ligado ao computador? (não abre o dispositivo) */
 export const deviceVisible = () => !!findPod();

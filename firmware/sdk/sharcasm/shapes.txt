@@ -1,0 +1,567 @@
+ASTATX = DM(#)
+B# = #
+B# = B#
+B# = DM(#)
+B# = DM(#, I#)
+B# = I#
+B# = R#
+BIT CLEAR FLAGS #
+BIT CLEAR IMASK #
+BIT CLEAR MODE# #
+BIT CLEAR USTAT# #
+BIT SET IMASK #
+BIT SET IRPTL #
+BIT SET MMASK #
+BIT SET MODE# #
+BIT SET USTAT# #
+BIT TEST FLAGS #
+BIT TEST STKYX #
+BIT TEST USTAT# #
+BIT TOGGLE USTAT# #
+BTST R# BY #
+CALL (#)
+CALL (#) (DB)
+CALL (M#, I#)
+CALL (M#, I#) (DB)
+COMP(F#, F#)
+COMP(F#, F#),  DM(#, I#) = R#
+COMP(F#, F#),  DM(I#, #) = R#
+COMP(F#, F#),  R# = DM(#, I#)
+COMP(R#, R#)
+COMP(R#, R#),  I# = R#
+COMP(R#, R#),  R# = DM(I#, #)
+CURLCNTR = R#
+DM(#) = ASTATX
+DM(#) = B#
+DM(#) = CURLCNTR
+DM(#) = I#
+DM(#) = L#
+DM(#) = LADDR
+DM(#) = LCNTR
+DM(#) = M#
+DM(#) = R#
+DM(#) = USTAT#
+DM(#, I#) = I#
+DM(#, I#) = R#
+DM(I#, #) = R#
+DM(I#, -#) = R#
+DM(I#, M#) = CURLCNTR
+DM(I#, M#) = LADDR
+DM(I#, M#) = LCNTR
+DM(I#, M#) = R#
+DM(I#, M#) = R#, PM(I#, M#) = R#
+DM(I#, M#) = R#, R# = PM(I#, M#)
+DM(M#, I#) = R#
+DO (#) UNTIL LCE
+F# = (F# + F#)/#
+F# = (F# + F#)/#,  R# = DM(I#, #)
+F# = (F# + F#)/#,  R# = DM(I#, -#)
+F# = (F# + F#)/#,  R# = R#
+F# = -F#
+F# = -F#,  DM(#, I#) = R#
+F# = -F#,  DM(I#, #) = R#
+F# = -F#,  PM(I#, M#) = R#
+F# = -F#,  R# = DM(#, I#)
+F# = -F#,  R# = R#
+F# = ABS F#
+F# = ABS F#,  DM(#, I#) = R#
+F# = ABS F#,  DM(I#, #) = R#
+F# = ABS F#,  R# = DM(#, I#)
+F# = ABS F#,  R# = DM(I#, #)
+F# = ABS F#,  R# = DM(I#, -#)
+F# = ABS F#,  R# = PM(I#, M#)
+F# = ABS F#,  R# = R#
+F# = ABS(F# + F#)
+F# = CLIP F# BY F#
+F# = CLIP F# BY F#,  DM(#, I#) = R#
+F# = CLIP F# BY F#,  DM(I#, #) = R#
+F# = CLIP F# BY F#,  R# = DM(#, I#)
+F# = CLIP F# BY F#,  R# = DM(I#, #)
+F# = CLIP F# BY F#,  R# = DM(I#, -#)
+F# = F# * F#
+F# = F# * F#,   F# = F# + F#,   F# = F# - F#
+F# = F# * F#,  DM(#, I#) = R#
+F# = F# * F#,  DM(I#, #) = R#
+F# = F# * F#,  DM(I#, -#) = R#
+F# = F# * F#,  DM(I#, M#) = R#
+F# = F# * F#,  DM(I#, M#) = R#, R# = PM(I#, M#)
+F# = F# * F#,  DM(M#, I#) = R#
+F# = F# * F#,  F# = (F# + F#)/#
+F# = F# * F#,  F# = (F# + F#)/#,  DM(I#, #) = R#
+F# = F# * F#,  F# = (F# + F#)/#,  R# = R#
+F# = F# * F#,  F# = ABS F#,  R# = R#
+F# = F# * F#,  F# = F# + F#
+F# = F# * F#,  F# = F# + F#,  DM(#, I#) = R#
+F# = F# * F#,  F# = F# + F#,  DM(I#, #) = R#
+F# = F# * F#,  F# = F# + F#,  DM(I#, M#) = R#
+F# = F# * F#,  F# = F# + F#,  DM(I#, M#) = R#, R# = PM(I#, M#)
+F# = F# * F#,  F# = F# + F#,  DM(M#, I#) = R#
+F# = F# * F#,  F# = F# + F#,  MODIFY(I#, M#)
+F# = F# * F#,  F# = F# + F#,  R# <-> S#
+F# = F# * F#,  F# = F# + F#,  R# = DM(#, I#)
+F# = F# * F#,  F# = F# + F#,  R# = DM(I#, #)
+F# = F# * F#,  F# = F# + F#,  R# = DM(I#, -#)
+F# = F# * F#,  F# = F# + F#,  R# = DM(I#, M#)
+F# = F# * F#,  F# = F# + F#,  R# = DM(I#, M#), PM(I#, M#) = R#
+F# = F# * F#,  F# = F# + F#,  R# = DM(I#, M#), R# = PM(I#, M#)
+F# = F# * F#,  F# = F# + F#,  R# = R#
+F# = F# * F#,  F# = F# + F#,  S# = R#
+F# = F# * F#,  F# = F# - F#
+F# = F# * F#,  F# = F# - F#,  DM(#, I#) = R#
+F# = F# * F#,  F# = F# - F#,  DM(I#, #) = R#
+F# = F# * F#,  F# = F# - F#,  DM(I#, M#) = R#
+F# = F# * F#,  F# = F# - F#,  I# = R#
+F# = F# * F#,  F# = F# - F#,  R# = DM(#, I#)
+F# = F# * F#,  F# = F# - F#,  R# = DM(-#, I#)
+F# = F# * F#,  F# = F# - F#,  R# = DM(I#, #)
+F# = F# * F#,  F# = F# - F#,  R# = DM(I#, M#)
+F# = F# * F#,  F# = F# - F#,  R# = DM(M#, I#)
+F# = F# * F#,  F# = F# - F#,  R# = PM(I#, #)
+F# = F# * F#,  F# = F# - F#,  R# = R#
+F# = F# * F#,  F# = FLOAT F# BY F#
+F# = F# * F#,  F# = FLOAT F# BY F#,  MODIFY(I#, M#)
+F# = F# * F#,  F# = FLOAT F# BY F#,  R# = DM(#, I#)
+F# = F# * F#,  F# = MIN(F#, F#)
+F# = F# * F#,  F# = MIN(F#, F#),  DM(I#, #) = R#
+F# = F# * F#,  F# = MIN(F#, F#),  R# = DM(#, I#)
+F# = F# * F#,  F# = MIN(F#, F#),  R# = R#
+F# = F# * F#,  M# = R#
+F# = F# * F#,  MODIFY(I#, M#)
+F# = F# * F#,  R# = DM(#, I#)
+F# = F# * F#,  R# = DM(-#, I#)
+F# = F# * F#,  R# = DM(I#, #)
+F# = F# * F#,  R# = DM(I#, -#)
+F# = F# * F#,  R# = DM(I#, M#)
+F# = F# * F#,  R# = DM(I#, M#), R# = PM(I#, M#)
+F# = F# * F#,  R# = DM(M#, I#)
+F# = F# * F#,  R# = I#
+F# = F# * F#,  R# = PM(#, I#)
+F# = F# * F#,  R# = PM(I#, #)
+F# = F# * F#,  R# = PM(I#, M#)
+F# = F# * F#,  R# = R#
+F# = F# * F#,  S# = R#
+F# = F# + F#
+F# = F# + F#,   F# = F# - F#
+F# = F# + F#,   F# = F# - F#,  DM(I#, M#) = R#
+F# = F# + F#,   F# = F# - F#,  R# = DM(I#, #)
+F# = F# + F#,  DM(#, I#) = R#
+F# = F# + F#,  DM(I#, #) = R#
+F# = F# + F#,  DM(I#, M#) = R#
+F# = F# + F#,  M# = R#
+F# = F# + F#,  MODIFY(I#, M#)
+F# = F# + F#,  PM(#, I#) = R#
+F# = F# + F#,  R# = DM(#, I#)
+F# = F# + F#,  R# = DM(-#, I#)
+F# = F# + F#,  R# = DM(I#, #)
+F# = F# + F#,  R# = DM(I#, -#)
+F# = F# + F#,  R# = DM(I#, M#)
+F# = F# + F#,  R# = DM(I#, M#), R# = PM(I#, M#)
+F# = F# + F#,  R# = R#
+F# = F# + F#,  S# = R#
+F# = F# - F#
+F# = F# - F#,  DM(#, I#) = R#
+F# = F# - F#,  DM(I#, #) = R#
+F# = F# - F#,  DM(I#, M#) = R#
+F# = F# - F#,  I# = R#
+F# = F# - F#,  MODIFY(I#, M#)
+F# = F# - F#,  R# = DM(#, I#)
+F# = F# - F#,  R# = DM(I#, #)
+F# = F# - F#,  R# = DM(I#, M#)
+F# = F# - F#,  R# = I#
+F# = F# - F#,  R# = PM(I#, #)
+F# = F# - F#,  R# = PM(I#, -#)
+F# = F# - F#,  R# = R#
+F# = F# COPYSIGN F#,  DM(#, I#) = R#
+F# = F# COPYSIGN F#,  R# = DM(#, I#)
+F# = FLOAT R#
+F# = FLOAT R# BY R#
+F# = FLOAT R# BY R#,  DM(#, I#) = R#
+F# = FLOAT R# BY R#,  DM(I#, #) = R#
+F# = FLOAT R# BY R#,  I# = R#
+F# = FLOAT R# BY R#,  MODIFY(I#, M#)
+F# = FLOAT R# BY R#,  R# = DM(#, I#)
+F# = FLOAT R# BY R#,  R# = DM(I#, #)
+F# = FLOAT R#,  DM(#, I#) = R#
+F# = FLOAT R#,  M# = R#
+F# = FLOAT R#,  R# = R#
+F# = MAX(F#, F#)
+F# = MAX(F#, F#),  DM(I#, #) = R#
+F# = MAX(F#, F#),  R# = DM(#, I#)
+F# = MAX(F#, F#),  R# = DM(I#, #)
+F# = MIN(F#, F#)
+F# = MIN(F#, F#),  DM(I#, #) = R#
+F# = MIN(F#, F#),  R# = DM(#, I#)
+F# = MIN(F#, F#),  R# = DM(I#, #)
+F# = PASS F#
+F# = PASS F#,  DM(#, I#) = R#
+F# = PASS F#,  DM(I#, #) = R#
+F# = PASS F#,  DM(I#, M#) = R#
+F# = PASS F#,  I# = I#
+F# = PASS F#,  R# = DM(#, I#)
+F# = PASS F#,  R# = DM(I#, #)
+F# = PASS F#,  R# = R#
+F# = RECIPS F#
+F# = RECIPS F#,  DM(#, I#) = R#
+F# = RECIPS F#,  DM(I#, #) = R#
+F# = RECIPS F#,  R# = DM(#, I#)
+F# = RECIPS F#,  R# = DM(I#, -#)
+F# = RSQRTS F#
+I# = #
+I# = B#
+I# = DM(#)
+I# = DM(#, I#)
+I# = DM(M#, I#)
+I# = I#
+I# = R#
+IF EQ, CALL (#)
+IF EQ, DM(#, I#) = R#
+IF EQ, DM(M#, I#) = R#
+IF EQ, F# = F# + F#
+IF EQ, F# = PASS F#
+IF EQ, I# = R#
+IF EQ, JUMP (#)
+IF EQ, JUMP (#) (DB)
+IF EQ, JUMP (M#, I#)
+IF EQ, MRF = #
+IF EQ, R# = BCLR R# BY #
+IF EQ, R# = DM(#, I#)
+IF EQ, R# = DM(I#, #)
+IF EQ, R# = DM(I#, -#)
+IF EQ, R# = L#
+IF EQ, R# = R#
+IF EQ, R# = R# + #
+IF EQ, R# = R# - R#
+IF EQ, R# = R# XOR R#
+IF EQ, R# = R# XOR R#,  R# = R#
+IF EQ, RTS
+IF GE, DM(#, I#) = R#
+IF GE, DM(-#, I#) = R#
+IF GE, F# = -F#
+IF GE, F# = F# + F#
+IF GE, F# = F# - F#,  R# = R#
+IF GE, JUMP (#)
+IF GE, R# = DM(I#, #)
+IF GE, R# = R#
+IF GE, R# = R# + #
+IF GE, R# = R# - R#
+IF GE, R# = R# - R#,  R# = DM(I#, #)
+IF GE, R# = R# OR R#
+IF GE, R# = R# XOR R#,  R# = R#
+IF GT, CALL (#)
+IF GT, DM(#, I#) = R#
+IF GT, F# = F# * F#
+IF GT, F# = F# + F#
+IF GT, F# = F# - F#
+IF GT, F# = F# - F#,  R# = PM(I#, -#)
+IF GT, F# = F# COPYSIGN F#
+IF GT, JUMP (#)
+IF GT, L# = R#
+IF GT, R# = PASS R#
+IF GT, R# = PASS R#,  R# = R#
+IF GT, R# = R#
+IF GT, R# = R# + R#
+IF GT, R# = R# - R#
+IF GT, R# = R# XOR R#
+IF LE, DM(#, I#) = R#
+IF LE, JUMP (#)
+IF LE, JUMP (#) (DB)
+IF LE, M# = R#
+IF LE, R# = BSET R# BY R#
+IF LE, R# = R#
+IF LE, R# = R# + #
+IF LE, R# = R# + R#
+IF LE, R# = R# AND R#
+IF LE, R# = R# XOR R#
+IF LT, CALL (#)
+IF LT, F# = -F#
+IF LT, F# = F# + F#
+IF LT, F# = F# - F#
+IF LT, F# = PASS F#,  R# = R#
+IF LT, JUMP (#)
+IF LT, JUMP (#) (DB)
+IF LT, MODIFY(I#, M#)
+IF LT, R# = -R#,  R# = DM(I#, -#)
+IF LT, R# = DM(#, I#)
+IF LT, R# = DM(I#, -#)
+IF LT, R# = PASS R#
+IF LT, R# = PASS R#,  DM(#, I#) = R#
+IF LT, R# = R#
+IF LT, R# = R# + R#
+IF LT, R# = R# - R#
+IF LT, R# = R# XOR R#
+IF LT, RTS
+IF MS, F# = F# * F#
+IF NE, CALL (#)
+IF NE, CALL (M#, I#)
+IF NE, DM(#, I#) = R#
+IF NE, DM(M#, I#) = R#
+IF NE, F# = -F#
+IF NE, F# = F# * F#
+IF NE, F# = F# + F#
+IF NE, F# = F# - F#
+IF NE, JUMP (#)
+IF NE, JUMP (M#, I#)
+IF NE, R# = BSET R# BY #
+IF NE, R# = DM(#, I#)
+IF NE, R# = DM(I#, #)
+IF NE, R# = R#
+IF NE, R# = R# + #
+IF NE, R# = R# + R#
+IF NE, R# = R# XOR R#
+IF NE, RTS
+IF NOT AV, JUMP (#)
+IF NOT SZ, CALL (#)
+IF NOT SZ, DM(#, I#) = R#
+IF NOT SZ, F# = -F#
+IF NOT SZ, F# = -F#,  R# = R#
+IF NOT SZ, F# = F# - F#
+IF NOT SZ, I# = DM(M#, I#)
+IF NOT SZ, JUMP (#)
+IF NOT SZ, R# = -R#
+IF NOT SZ, R# = BSET R# BY #
+IF NOT SZ, R# = DM(I#, #)
+IF NOT SZ, R# = R#
+IF NOT SZ, R# = R# + R#
+IF NOT SZ, R# = R# - #
+IF NOT TF, JUMP (#)
+IF SZ, CALL (#)
+IF SZ, JUMP (#)
+IF SZ, R# = LSHIFT R# BY #
+IF SZ, R# = R# XOR R#
+IF SZ, RTS
+IF TF, JUMP (#)
+IF TF, JUMP (#) (DB)
+JUMP (#)
+JUMP (#) (DB)
+JUMP (#) (DB) (CI)
+JUMP (M#, I#)
+L# = #
+L# = DM(#)
+L# = DM(#, I#)
+L# = L#
+L# = R#
+LADDR = R#
+LCNTR = #
+LCNTR = #, DO (#) UNTIL LCE
+LCNTR = DM(#, I#)
+LCNTR = L#, DO (#)
+LCNTR = R#
+LCNTR = R#, DO (#)
+M# = #
+M# = DM(#)
+M# = DM(#, I#)
+M# = R#
+M# = USTAT#
+MODIFY (I#, #)
+MODIFY(I#, M#)
+MR# = R#
+MR# = R#,  R# = DM(#, I#)
+MRB = R# * R#
+MRB = R# * R#,  DM(#, I#) = R#
+MRB = R# * R#,  R# = DM(I#, M#)
+MRF = #
+MRF = MRF +(R# * R#)
+MRF = MRF +(R# * R#),  R# = DM(I#, #)
+MRF = MRF +(R# * R#),  R# = DM(I#, M#)
+MRF = MRF +(R# * R#),  R# = I#
+MRF = R# * R#
+MRF = R# * R#,  DM(I#, #) = R#
+MRF = R# * R#,  DM(I#, -#) = R#
+MRF = R# * R#,  R# = DM(#, I#)
+MRF = R# * R#,  R# = DM(I#, #)
+MRF = R# * R#,  R# = DM(I#, M#)
+NOP
+PM(I#, #) = R#
+PM(I#, M#) = R#
+PM(M#, I#) = R#
+POP LOOP
+POP STS
+PUSH LOOP
+PUSH STS
+PX = R#
+PX# = DM(#, I#)
+R# = #
+R# = (R# + R#)/#
+R# = -R#
+R# = -R#,  DM(#, I#) = R#
+R# = -R#,  M# = R#
+R# = -R#,  MODIFY(I#, M#)
+R# = ABS R#
+R# = ABS R#,  DM(#, I#) = R#
+R# = ABS R#,  R# = DM(I#, #)
+R# = ABS R#,  R# = DM(I#, M#)
+R# = ASHIFT R# BY #
+R# = ASHIFT R# BY -#
+R# = B#
+R# = BCLR R# BY #
+R# = BSET R# BY #
+R# = BTGL R# BY #
+R# = CURLCNTR
+R# = DM(#)
+R# = DM(#, I#)
+R# = DM(I#, #)
+R# = DM(I#, -#)
+R# = DM(I#, M#)
+R# = DM(I#, M#), PM(I#, M#) = R#
+R# = DM(I#, M#), R# = PM(I#, M#)
+R# = DM(M#, I#)
+R# = FDEP R# BY #:#
+R# = FEXT R# BY #:#
+R# = FIX F#
+R# = FIX F# BY R#
+R# = FIX F# BY R#,  DM(I#, #) = R#
+R# = FIX F# BY R#,  M# = R#
+R# = FIX F# BY R#,  R# = DM(I#, #)
+R# = FIX F# BY R#,  R# = DM(I#, -#)
+R# = FIX F#,  R# = DM(I#, #)
+R# = FIX F#,  R# = DM(I#, -#)
+R# = I#
+R# = L#
+R# = LOGB F#
+R# = LOGB F#,  DM(I#, #) = R#
+R# = LSHIFT R# BY #
+R# = LSHIFT R# BY -#
+R# = LSHIFT R# BY R#
+R# = LSHIFT R# BY R#,  MODIFY(I#, M#)
+R# = LSHIFT R# BY R#,  R# = DM(#, I#)
+R# = M#
+R# = MANT F#
+R# = MANT F#,  DM(I#, #) = R#
+R# = MAX(R#, R#)
+R# = MIN(R#, R#)
+R# = MR#
+R# = MR#,  DM(#, I#) = R#
+R# = MR#,  M# = R#
+R# = MR#,  MODIFY(I#, M#)
+R# = MR#,  R# = DM(#, I#)
+R# = MR#,  R# = DM(I#, #)
+R# = MR#,  R# = R#
+R# = MRB +(R# * R#)
+R# = MRB +(R# * R#),  MODIFY(I#, M#)
+R# = MRF +(R# * R#)
+R# = MRF +(R# * R#),  R# = DM(I#, #)
+R# = MRF -(R# * R#)
+R# = NOT R#
+R# = PASS R#
+R# = PASS R#,  DM(#, I#) = R#
+R# = PASS R#,  DM(I#, #) = R#
+R# = PASS R#,  I# = DM(M#, I#)
+R# = PASS R#,  I# = R#
+R# = PASS R#,  R# = DM(#, I#)
+R# = PASS R#,  R# = DM(I#, #)
+R# = PASS R#,  R# = DM(M#, I#)
+R# = PASS R#,  R# = R#
+R# = PM(#, I#)
+R# = PM(I#, #)
+R# = PM(I#, M#)
+R# = PX
+R# = PX#
+R# = R#
+R# = R# * R#
+R# = R# * R# (SSFR),  R# = R# + R#
+R# = R# * R# (SSFR),  R# = R# - R#
+R# = R# * R#,  DM(#, I#) = R#
+R# = R# * R#,  DM(-#, I#) = R#
+R# = R# * R#,  DM(I#, #) = R#
+R# = R# * R#,  R# = DM(#, I#)
+R# = R# * R#,  R# = DM(-#, I#)
+R# = R# * R#,  R# = R#
+R# = R# + #
+R# = R# + #,  R# = DM(#, I#)
+R# = R# + #,  R# = DM(-#, I#)
+R# = R# + #,  R# = DM(I#, #)
+R# = R# + #,  R# = DM(I#, -#)
+R# = R# + #,  R# = DM(I#, M#)
+R# = R# + R#
+R# = R# + R#,  B# = R#
+R# = R# + R#,  DM(#, I#) = R#
+R# = R# + R#,  DM(I#, #) = R#
+R# = R# + R#,  I# = R#
+R# = R# + R#,  L# = L#
+R# = R# + R#,  M# = R#
+R# = R# + R#,  R# = DM(#, I#)
+R# = R# + R#,  R# = DM(-#, I#)
+R# = R# + R#,  R# = DM(I#, #)
+R# = R# + R#,  R# = DM(I#, -#)
+R# = R# + R#,  R# = DM(I#, M#)
+R# = R# + R#,  R# = DM(M#, I#)
+R# = R# + R#,  R# = I#
+R# = R# + R#,  R# = R#
+R# = R# - #
+R# = R# - #,  B# = R#
+R# = R# - #,  DM(#, I#) = R#
+R# = R# - #,  DM(I#, #) = R#
+R# = R# - #,  DM(M#, I#) = R#
+R# = R# - #,  I# = I#
+R# = R# - #,  I# = R#
+R# = R# - #,  L# = L#
+R# = R# - #,  M# = R#
+R# = R# - #,  MODIFY(I#, M#)
+R# = R# - #,  R# = DM(#, I#)
+R# = R# - #,  R# = DM(-#, I#)
+R# = R# - #,  R# = DM(I#, #)
+R# = R# - #,  R# = DM(I#, -#)
+R# = R# - #,  R# = DM(I#, M#)
+R# = R# - #,  R# = R#
+R# = R# - R#
+R# = R# - R#,  B# = R#
+R# = R# - R#,  DM(#, I#) = R#
+R# = R# - R#,  DM(-#, I#) = R#
+R# = R# - R#,  DM(I#, #) = R#
+R# = R# - R#,  DM(I#, M#) = R#, PM(I#, M#) = R#
+R# = R# - R#,  I# = I#
+R# = R# - R#,  I# = R#
+R# = R# - R#,  M# = R#
+R# = R# - R#,  R# = DM(#, I#)
+R# = R# - R#,  R# = DM(I#, #)
+R# = R# - R#,  R# = DM(I#, -#)
+R# = R# - R#,  R# = DM(I#, M#)
+R# = R# - R#,  R# = PM(#, I#)
+R# = R# - R#,  R# = R#
+R# = R# AND R#
+R# = R# AND R#,  DM(#, I#) = R#
+R# = R# AND R#,  DM(I#, #) = R#
+R# = R# AND R#,  R# = DM(#, I#)
+R# = R# AND R#,  R# = DM(I#, #)
+R# = R# AND R#,  R# = DM(I#, M#)
+R# = R# OR FDEP R# BY #:#
+R# = R# OR R#
+R# = R# OR R#,  B# = R#
+R# = R# OR R#,  DM(#, I#) = R#
+R# = R# OR R#,  DM(-#, I#) = R#
+R# = R# OR R#,  DM(I#, #) = R#
+R# = R# OR R#,  I# = R#
+R# = R# OR R#,  R# = DM(#, I#)
+R# = R# OR R#,  R# = DM(-#, I#)
+R# = R# OR R#,  R# = DM(I#, #)
+R# = R# OR R#,  R# = R#
+R# = R# XOR R#
+R# = R# XOR R#,  DM(#, I#) = R#
+R# = R# XOR R#,  DM(-#, I#) = R#
+R# = R# XOR R#,  DM(I#, #) = R#
+R# = R# XOR R#,  DM(I#, M#) = R#
+R# = R# XOR R#,  I# = B#
+R# = R# XOR R#,  I# = I#
+R# = R# XOR R#,  I# = R#
+R# = R# XOR R#,  L# = L#
+R# = R# XOR R#,  R# = DM(#, I#)
+R# = R# XOR R#,  R# = DM(I#, #)
+R# = R# XOR R#,  R# = DM(I#, -#)
+R# = R# XOR R#,  R# = DM(I#, M#), R# = PM(I#, M#)
+R# = R# XOR R#,  R# = I#
+R# = R# XOR R#,  R# = PM(I#, -#)
+R# = ROT R# BY #
+R# = TRUNC F#
+R# = TRUNC F#,  MODIFY(I#, M#)
+R# = TRUNC F#,  R# = I#
+RTI
+RTI (DB)
+RTS
+RTS (DB)
+RTS (DB) (LR)
+RTS (LR)
+S# = R#
+TCOUNT = #
+TPERIOD = #
+USTAT# = #
+USTAT# = DM(#)

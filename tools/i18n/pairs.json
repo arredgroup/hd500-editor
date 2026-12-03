@@ -2102,5 +2102,97 @@
 [
 "Confira se o nome no app do seu banco é o do recebedor antes de confirmar.",
 "Check that the name in your bank app matches before confirming."
+],
+[
+"Firmware próprio (POD HD Desktop)",
+"Custom firmware (POD HD Desktop)"
+],
+[
+"Experimental. Gera um novo arquivo de firmware a partir do oficial (você fornece) com seus cabs de IR e efeitos extras. Instale com o atualizador da Line 6. Modelos pagos não são tocados nem liberados. Guarde o arquivo oficial para voltar.",
+"Experimental. Builds a new firmware file from the official one (you provide it) that adds your IR cabs and extra effects. Install it with the Line 6 updater. Paid models are not touched or unlocked. Keep the official file to go back."
+],
+[
+"1. Firmware oficial",
+"1. Official firmware"
+],
+[
+"Nenhum arquivo escolhido",
+"No file chosen"
+],
+[
+"Escolher .phf…",
+"Choose .phf…"
+],
+[
+"2. Efeitos",
+"2. Effects"
+],
+[
+"instruções de DSP",
+"DSP instructions"
+],
+[
+"Todos os efeitos dividem 512 instruções livres do DSP. Cada IR usa cerca de 3% do DSP.",
+"All effects share 512 free DSP instructions. Each IR uses about 3% of the DSP."
+],
+[
+"3. Cabs de IR",
+"3. IR cabs"
+],
+[
+"Nome do cab",
+"Cab name"
+],
+[
+"Remover",
+"Remove"
+],
+[
+"Um cab = 1 a 8 arquivos WAV, um por posição de microfone no pedal.",
+"One cab = 1 to 8 WAV files, one per mic position on the pedal."
+],
+[
+"Adicionar cab de IR…",
+"Add IR cab…"
+],
+[
+"Gerar firmware",
+"Build firmware"
+],
+[
+"Testar uma IR (ao vivo)",
+"Audition an IR (live)"
+],
+[
+"Com o firmware próprio instalado e um cab de IR escolhido no pedal, troca a IR dele até o preset ser recarregado.",
+"With the custom firmware installed and an IR cab selected on the pedal, replaces its IR until the preset is reloaded."
+],
+[
+"Enviar WAV…",
+"Send WAV…"
+],
+[
+"IR enviada",
+"IR sent"
+],
+[
+"Cabs de IR precisam do efeito de convolução.",
+"IR cabs need the convolution effect."
+],
+[
+"Gerando…",
+"Building…"
+],
+[
+"Firmware pronto",
+"Firmware ready"
+],
+[
+"Salvo. Instale com o atualizador da Line 6 (Line 6 Monkey / Updater: \"flash from file\").",
+"Saved. Install it with the Line 6 updater (Line 6 Monkey / Updater: \"flash from file\")."
+],
+[
+"Firmware próprio (HD Desktop)…",
+"Custom firmware (HD Desktop)…"
 ]
 ]

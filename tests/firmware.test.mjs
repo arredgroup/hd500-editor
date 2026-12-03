@@ -1,0 +1,102 @@
+// Firmware propio (POD HD Desktop). Las pruebas que no necesitan datos de Line 6 corren siempre; las que
+// construyen un firmware necesitan el .phf oficial del usuario: HD_PHF=/ruta/firm.phf npm test
+// (opcional HD_PHF_PY=1 para comparar byte a byte con la referencia en Python).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { sums, swap32 } from '../core/firmware/contenedor.mjs';
+import { templateAddress, extraBlocks, readBlocks } from '../core/firmware/dsp.mjs';
+import { bl } from '../core/firmware/arm.mjs';
+import { fxRecipe, irRecipe } from '../core/firmware/l6td.mjs';
+import { readWav, resampleTo48k, prepareIr } from '../core/firmware/ir.mjs';
+import { irWords, passthroughFrames, MAX_WORDS } from '../core/firmware/vivo.mjs';
+import { listEffects, loadEffect, EFFECTS_DIR } from '../core/firmware/efectos.mjs';
+import { buildFirmware } from '../core/firmware/construir.mjs';
+import { readPhf, readL6ia } from '../core/firmware/contenedor.mjs';
+
+const u32 = ws => { const b = Buffer.alloc(4 * ws.length); ws.forEach((w, i) => b.writeUInt32LE(w >>> 0, 4 * i)); return b; };
+
+test('section checksums: word sum and Fletcher-style sum of running sums', () => {
+  assert.deepEqual(sums(u32([1, 2, 3])), [6, 1 + 3 + 6]);
+  assert.deepEqual(sums(u32([0xFFFFFFFF, 2])), [1, (0xFFFFFFFF + 1) >>> 0]);
+  assert.deepEqual([...swap32(Buffer.from([1, 2, 3, 4, 5]))], [4, 3, 2, 1, 5]);
+});
+
+test('DSP template addresses follow the model engine tables', () => {
+  assert.equal(templateAddress(0x802), 0x5F7E76 + 0x802 * 6);
+  assert.equal(templateAddress(0x106), 0x5FA22E + 0x106 * 6);
+  assert.equal(templateAddress(0x2), 0x5FA4C2 + 12);
+});
+
+test('Thumb BL encoding matches the original firmware call', () => {
+  assert.equal(bl(0x80587C98, 0x80587C00).toString('hex'), 'fff7b2ff');
+});
+
+test('effect packages load, symbols resolve and fit in the free DSP RAM together', () => {
+  const list = listEffects(); assert.ok(list.some(e => e.id === 'conv_ir') && list.some(e => e.id === 'decimador'));
+  const fx = list.map(e => loadEffect(join(EFFECTS_DIR, e.id)));
+  const extra = extraBlocks(fx.map(e => ({ org: e.org, code: e.code })), fx.flatMap(e => e.entries));
+  const bl = readBlocks(extra);
+  assert.equal(bl.filter(b => b.t === 5).length, fx.length);
+  for (const e of fx) for (const { words } of e.entries) assert.ok(words.every(Number.isInteger));
+  assert.throws(() => extraBlocks([{ org: 0x93F80, code: Buffer.alloc(6 * 200) }], []), /outside/);
+  assert.throws(() => extraBlocks([{ org: 0x93E00, code: Buffer.alloc(60) }, { org: 0x93E05, code: Buffer.alloc(60) }], []), /overlaps/);
+});
+
+test('recipes: IR coefficients and control curves', () => {
+  const r = irRecipe([0.5, -1], { modelo_dsp: '0x802', clave_coef: '0x20000400', coeficientes: 2 });
+  assert.deepEqual(r, [0x10000000, 0x802, 0x20000400, 0x3F000000, 0x20000401, 0xBF800000]);
+  const f = fxRecipe(0x806, [{ control: 5, param: 2, puntos: [0, 0, 0, 0, 0, 0, 0, 0, 1] }]);
+  assert.equal(f[2], 0x40000402); assert.equal(f[3], 5 << 16);
+  assert.equal(f[4], 0x50000402); assert.equal(f[20], 0x52000402); assert.equal(f[21], 0x3F800000);
+});
+
+function wav16(rate, samples) {
+  const d = Buffer.alloc(2 * samples.length); samples.forEach((v, i) => d.writeInt16LE(Math.round(v * 32767), 2 * i));
+  const h = Buffer.alloc(44); h.write('RIFF'); h.writeUInt32LE(36 + d.length, 4); h.write('WAVEfmt ', 8); h.writeUInt32LE(16, 16);
+  h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(rate, 24); h.writeUInt32LE(rate * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34);
+  h.write('data', 36); h.writeUInt32LE(d.length, 40); return Buffer.concat([h, d]);
+}
+
+test('IR import: WAV reading, resampling to 48 kHz, fade and unit energy', () => {
+  const { rate, x } = readWav(wav16(44100, [0.5, -0.25, 0, 0.125]));
+  assert.equal(rate, 44100); assert.ok(Math.abs(x[0] - 16384 / 32767) < 1e-9);
+  // un impulso a 24 kHz queda en el instante 0 al pasar a 48 kHz (filtro de fase lineal compensado)
+  const imp = new Float64Array(64); imp[0] = 1;
+  const y = resampleTo48k(imp, 24000, 16); assert.ok(Math.abs(y[0] - 1) < 0.01 && Math.abs(y[2]) < 0.01);
+  const h = prepareIr(Float64Array.from({ length: 500 }, () => 1), 384);
+  assert.equal(h.length, 384); assert.ok(Math.abs(h.reduce((s, v) => s + v * v, 0) - 1) < 1e-5); assert.ok(Math.abs(h[383]) < 1e-9);
+});
+
+test('live IR: one control pair per DSP message, USB frames never split a message', () => {
+  const w = irWords(0x21, new Float32Array(384).fill(0.25));
+  assert.equal(w.length, 3 * 384); assert.deepEqual(w.slice(0, 3), [0x41040002, 0x20210400, 0x3E800000]);
+  const frames = passthroughFrames(w); assert.equal(frames.length, 2);
+  let total = 0;
+  for (const f of frames) { const n = f.readUInt32LE(8); assert.ok(n <= MAX_WORDS && n % 3 === 0); assert.equal(f[7], 0x04); total += n; }
+  assert.equal(total, w.length);
+});
+
+const PHF = process.env.HD_PHF;
+test('build a custom firmware from the official .phf', { skip: !PHF || !existsSync(PHF) ? 'set HD_PHF to your official firm.phf' : false }, () => {
+  const official = readFileSync(PHF);
+  const ir = Float32Array.from({ length: 384 }, (_, k) => Math.exp(-k / 40) * (k % 2 ? -1 : 1));
+  const r = buildFirmware(official, { effects: ['conv_ir', 'decimador'], cabs: [{ name: 'Test IR', irs: [ir] }] });
+  assert.equal(r.ids.cabs.length, 1); assert.equal(r.ids.effects.length, 1);
+  const a = readL6ia(readPhf(official).image), b = readL6ia(readPhf(r.data).image);
+  const changed = b.secs.map((s, i) => !s.data.equals(a.secs[i].data));
+  assert.deepEqual(changed.map((c, i) => (c ? i : -1)).filter(i => i >= 0).length, 2);
+  // L6TH (tabla de modelos de pago) y todo lo demás intacto
+  b.secs.forEach((s, i) => { if (s.type === 6 && s.h[3] === 0x77) assert.ok(s.data.equals(a.secs[i].data)); });
+  assert.throws(() => buildFirmware(r.data, { effects: ['conv_ir'] }), /not supported/);   // no se parchea dos veces
+  if (process.env.HD_PHF_PY) {
+    const dir = mkdtempSync(join(tmpdir(), 'fw-')), wav = join(dir, 'ir.wav');
+    writeFileSync(wav, wav16(48000, [...ir].map(v => v / 2)));
+    const js = buildFirmware(official, { effects: ['conv_ir', 'decimador'], cabs: [{ name: 'Test IR', irs: [readFileSync(wav)].map(() => prepareIr(readWav(readFileSync(wav)).x)) }] });
+    execFileSync('python3', ['firmware/herramientas/fwbuild.py', PHF, join(dir, 'py.phf'), '--efecto', 'firmware/efectos/conv_ir', '--efecto', 'firmware/efectos/decimador', '--ir', `Test IR:${wav}`]);
+    assert.ok(readPhf(js.data).image.equals(readPhf(readFileSync(join(dir, 'py.phf'))).image), 'JS and Python builds differ');
+  }
+});

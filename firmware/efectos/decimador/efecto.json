@@ -1,0 +1,87 @@
+{
+  "id": "decimador",
+  "nombre": "Decimador",
+  "version": 1,
+  "tipo": "fx",
+  "fuente": "decimador.asm",
+  "descripcion": "Reductor de frecuencia de muestreo (lo-fi). Perilla 1: cuánto se reduce (de 1x a 32x); Mix: mezcla.",
+  "plantillas": [
+    {
+      "tipo": "modelo",
+      "id": "0x806",
+      "entrada": [
+        "0x90671",
+        "@dec_modelo",
+        "0x9075B",
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "tipo": "subbloque",
+      "id": "0x108",
+      "entrada": [
+        "@dec_param",
+        "@dec_inic",
+        "@dec_proceso",
+        10,
+        0,
+        2
+      ]
+    }
+  ],
+  "modelo_l6td": {
+    "id": "0x020300F0",
+    "nombre": "Decimador",
+    "donante": "0x02030020",
+    "nota_donante": "Se copia la descripción de parámetros de Opto Tremolo: el pedal muestra sus nombres (Speed, Depth, Shape, VolSens, Mix).",
+    "controles": [
+      {
+        "control": 0,
+        "nombre": "Reducción",
+        "param": 1,
+        "puntos": [
+          1.0,
+          0.5,
+          0.25,
+          0.1666667,
+          0.125,
+          0.0833333,
+          0.0625,
+          0.0416667,
+          0.03125
+        ]
+      },
+      {
+        "control": 5,
+        "nombre": "Mix",
+        "param": 2,
+        "puntos": [
+          0.0,
+          0.125,
+          0.25,
+          0.375,
+          0.5,
+          0.625,
+          0.75,
+          0.875,
+          1.0
+        ]
+      }
+    ]
+  },
+  "codigo": {
+    "archivo": "decimador.bin",
+    "org": "0x93EA0",
+    "instrucciones": 48,
+    "sha256": "d5204ba67f44baba59a5f9c5a36f031e90a00bc36bccdf19c075125ed9f0e993"
+  },
+  "simbolos": {
+    "dec_proceso": "0x93EA0",
+    "dec_fin": "0x93EB5",
+    "dec_param": "0x93EBD",
+    "dec_inic": "0x93EC0",
+    "dec_modelo": "0x93EC5"
+  }
+}

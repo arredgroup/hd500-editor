@@ -79,4 +79,6 @@ export class Pod extends EventEmitter {
   active(item, on) { return this.dev.send(M.setActive(item, on)); }
   model(item, type) { return this.dev.send(M.setModel(item, type)); }
   setup(id, value, vtype = 0) { return this.dev.send(M.setSetup(id, value, vtype)); }
+  /** Firmware propio (POD HD Desktop): manda tramas ya armadas del comando 0x04 'paso al DSP'. */
+  async passthrough(frames) { for (const f of frames) { await this.dev.send(f); await wait(20); } }
 }

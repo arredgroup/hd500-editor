@@ -1,6 +1,7 @@
 import { PIX } from './donate-data.js';
 import { openGlobals } from './global.js';
 import { openBackups } from './backups.js';
+import { openFirmware } from './firmware.js';
 import { openSetlist } from './setlist.js';
 import { connectHelp } from './connect-help.js';
 import { tapTempo, initTempoPill } from './tempo.js';
@@ -164,6 +165,7 @@ $('#fileMenu').onclick = e => { const r = e.currentTarget.getBoundingClientRect(
   ['Reconnect to the pedal', reconnect],
   ['Print setlist…', openSetlist],
   ['Backups…', openBackups],
+  ['Custom firmware (HD Desktop)…', openFirmware],
   ['Developer tools…', openDevTools],
   ['Help and shortcuts', showHelp],
   ['Support the project (Pix)…', openSupport],

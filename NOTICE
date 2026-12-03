@@ -16,3 +16,40 @@ Third-party material
 * catalog/fx-origins.json — which real-world pedal or rack unit each effect model is based on, transcribed from Line 6's published "POD HD Model Gallery" (names are trademarks of their owners; see DISCLAIMER.md).
 * catalog/fx-origins.details.json — short effect and gear facts drawn from Line 6's public "POD HD Model Gallery" and the existing catalog origin lists. Each fact cites a local source and line. Unknown details remain null; manufacturer and product trademarks belong to their respective owners.
 * app/public/fonts — Inter (SIL OFL 1.1), used where Apple's SF Pro is not installed.
+
+
+===== Fork con firmware propio para la POD HD Desktop =====
+
+Componentes de terceros
+-----------------------
+firmware/sdk/sharcsim/{sharcops.hxx, compute.hxx, sharcops_table_min.cpp, sharc_min.h, sharcinternal_min.ipp}
+firmware/sdk/sharcasm/{sharc_dasm.cpp, sharc_dasm.h}
+  Derivados del emulador/desensamblador ADSP-2106x/2136x de MAME (https://github.com/mamedev/mame),
+  copyright Ville Linde y colaboradores de MAME, licencia BSD-3-Clause:
+
+  Redistribution and use in source and binary forms, with or without modification, are permitted provided
+  that the following conditions are met:
+  1. Redistributions of source code must retain the above copyright notice, this list of conditions and the
+     following disclaimer.
+  2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the
+     following disclaimer in the documentation and/or other materials provided with the distribution.
+  3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or
+     promote products derived from this software without specific prior written permission.
+
+  THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED
+  WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A
+  PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY
+  DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+  PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+  CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR
+  OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+  Cambios de este fork: modelo del ADSP-21369 (SIMD con PEy, registros de sistema 2136x, operación MANT,
+  intercambio Rx<->Sy, mapa de memoria estricto, contador de conflictos de bloque) y un adaptador independiente.
+
+Datos de Line 6
+---------------
+Este repositorio NO contiene firmware, programas DSP, tablas de modelos, IR medidas ni ningún otro dato de
+Line 6. El constructor parte del archivo de firmware oficial que aporta cada usuario y sólo AÑADE código y
+modelos propios; el contenido de pago (tabla L6TH, modelos de los paquetes) no se modifica ni se habilita.
+Line 6 y POD son marcas de Yamaha Guitar Group, Inc. Este proyecto no está afiliado a Line 6.
