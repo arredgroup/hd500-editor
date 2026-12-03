@@ -16,6 +16,8 @@ import { irWords, passthroughFrames, MAX_WORDS } from '../core/firmware/vivo.mjs
 import { listEffects, loadEffect, EFFECTS_DIR } from '../core/firmware/efectos.mjs';
 import { buildFirmware } from '../core/firmware/construir.mjs';
 import { readPhf, readL6ia } from '../core/firmware/contenedor.mjs';
+import { IrLibrary } from '../core/firmware/biblioteca.mjs';
+import { L6TD, PAID_CABS } from '../core/firmware/l6td.mjs';
 import { installMessages, checkReply, stopEngine, enterUpdate, toFrame } from '../core/firmware/instalar.mjs';
 
 const u32 = ws => { const b = Buffer.alloc(4 * ws.length); ws.forEach((w, i) => b.writeUInt32LE(w >>> 0, 4 * i)); return b; };
@@ -139,4 +141,25 @@ test('build a custom firmware from the official .phf', { skip: !PHF || !existsSy
     execFileSync('python3', ['firmware/herramientas/fwbuild.py', PHF, join(dir, 'py.phf'), '--efecto', 'firmware/efectos/conv_ir', '--efecto', 'firmware/efectos/decimador', '--ir', `Test IR:${wav}`]);
     assert.ok(readPhf(js.data).image.equals(readPhf(readFileSync(join(dir, 'py.phf'))).image), 'JS and Python builds differ');
   }
+});
+
+test('IR library: replace free cabs, add new ones with fixed ids, restore, pending state', { skip: !PHF || !existsSync(PHF) ? 'set HD_PHF to your official firm.phf' : false }, () => {
+  const lib = new IrLibrary(mkdtempSync(join(tmpdir(), 'irlib-')));
+  lib.setOfficial(readFileSync(PHF));
+  const wav = wav16(48000, Array.from({ length: 500 }, (_, k) => Math.exp(-k / 30) * Math.sin(k)));
+  const free = lib.view().cabs.find(c => c.status === 'original');
+  assert.throws(() => lib.setCab({ mode: 'replace', id: [...PAID_CABS][0], wavs: [wav] }), /paid/);
+  const r = lib.setCab({ mode: 'replace', id: free.id, name: 'Mine', wavs: [wav] });
+  const n1 = lib.setCab({ mode: 'new', name: 'New 1', wavs: [wav], variants: false });
+  assert.equal(n1.id, 0x01070017);
+  assert.equal(lib.pending(), true);
+  const built = lib.build();
+  const td = new L6TD(readL6ia(readPhf(built.data).image).secs[14].data);
+  const cabs = td.listCabs();
+  assert.equal(cabs.find(c => c.id === free.id).name, 'Mine');
+  assert.ok(cabs.some(c => c.id === 0x01070017));
+  lib.markInstalled(built.hash); assert.equal(lib.pending(), false);
+  lib.remove(n1.key); assert.equal(lib.pending(), true);
+  assert.equal(lib.setCab({ mode: 'new', name: 'New 2', wavs: [wav] }).id, 0x01070018);   // los ids no se reutilizan
+  lib.remove(r.key); assert.equal(lib.view().cabs.find(c => c.id === free.id).status, 'original');
 });

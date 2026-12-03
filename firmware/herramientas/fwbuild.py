@@ -158,6 +158,20 @@ class L6TD:
         self.d += bytes(16)
         struct.pack_into('<II', self.d, p, len(idx) + len(nuevas), pos)
 
+    def compuesta(self, irs, ir, var89):
+        """DCS6: 8 variantes de micrófono (las que repiten la misma IR se guardan una vez) + variantes 8/9."""
+        uniq, recetas, cual = [], [], []
+        for i in range(8):
+            k = i % len(irs)
+            if k not in uniq: uniq.append(k); recetas.append(dms6(receta_ir(irs[k], ir)))
+            cual.append(uniq.index(k))
+        cuerpo = bytearray(); rel = []
+        for v in recetas + var89:
+            rel.append(48 + len(cuerpo)); cuerpo += v
+            while len(cuerpo) % 16: cuerpo += b'\0'
+        offs = [rel[c] for c in cual] + [rel[len(recetas)], rel[len(recetas) + 1]]
+        return b'DCS6' + struct.pack('<I', 40 + len(cuerpo)) + struct.pack('<10I', *offs) + cuerpo
+
     def anadir_cabs_ir(self, cabs, ir):
         """cabs: [(nombre, [hasta 8 arrays de coeficientes])]. Variantes 8/9 (modelo 0x80D) del cab donante."""
         don = self.buscar(num(ir['cab_donante']))[1]; comp = don[3]
@@ -168,14 +182,7 @@ class L6TD:
             while mid in existentes: mid += 1
             self.alinear(); desc = len(self.d)
             self.d += struct.pack('<I', mid) + bytes(12) + b'HD Cab:'.ljust(32, b'\0') + nombre.encode('latin1', 'replace')[:31].ljust(32, b'\0')
-            self.alinear(); cpos = len(self.d)
-            variantes = [dms6(receta_ir(irs[i % len(irs)], ir)) for i in range(8)] + var89
-            cuerpo = bytearray(); rel = []
-            base = 48                                    # 'DCS6' + tamaño + 10 offsets, ya alineado a 16
-            for v in variantes:
-                rel.append(base + len(cuerpo)); cuerpo += v
-                while len(cuerpo) % 16: cuerpo += b'\0'
-            self.d += b'DCS6' + struct.pack('<I', 40 + len(cuerpo)) + struct.pack('<10I', *rel) + cuerpo
+            self.alinear(); cpos = len(self.d); self.d += self.compuesta(irs, ir, var89)
             nuevas.append([mid, 0, desc, cpos]); existentes.add(mid)
         self.anadir(CAT_CABS, nuevas)
         return [e[0] for e in nuevas]

@@ -2262,5 +2262,153 @@
 [
 " — uma IR vira 8, uma por microfone do pedal",
 " — one IR becomes 8, one per mic on the pedal"
+],
+[
+"Isto grava o firmware no pedal (só o programa principal e a tabela de modelos; seus presets e a cópia de reserva não são tocados). Leva alguns minutos.",
+"This writes the firmware into the pedal (main program and model table only; your presets and the backup copy are not touched). It takes a few minutes."
+],
+[
+"Não desconecte o pedal nem feche o app até terminar.",
+"Do not unplug the pedal or close the app until it finishes."
+],
+[
+"Se for interrompido ao gravar o programa principal, o pedal inicia pela cópia de reserva: desligue, ligue e instale de novo.",
+"If it is interrupted while writing the main program, the pedal starts from its backup copy: power-cycle it and install again."
+],
+[
+"Experimental: verificado em emulação, ainda não em hardware real. Guarde o .phf oficial para voltar.",
+"Experimental: verified in emulation, not yet on real hardware. Keep the official .phf to go back."
+],
+[
+"Cabs de IR (POD HD Desktop)",
+"IR cabs (POD HD Desktop)"
+],
+[
+"Substituir",
+"Replace"
+],
+[
+"Novo cab de IR",
+"New IR cab"
+],
+[
+"Nome no pedal (vazio = manter)",
+"Name on the pedal (empty = keep)"
+],
+[
+"Os arquivos vão para os microfones na ordem",
+"Files go to the mics in order"
+],
+[
+"Salvar",
+"Save"
+],
+[
+"Substituir cab por IR",
+"Replace cab with IR"
+],
+[
+"Salvo. Sincronize o pedal para instalar.",
+"Saved. Sync the pedal to install it."
+],
+[
+"Ouvir agora no amp",
+"Hear it now on amp"
+],
+[
+"Cabs de IR",
+"IR cabs"
+],
+[
+"Cabs substituídos mudam em todos os presets que os usam, inclusive os de fábrica.",
+"Replaced cabs change in every preset that uses them, including factory presets."
+],
+[
+"Para começar, importe o arquivo de firmware oficial do seu pedal (.phf). O app o guarda como cópia de todos os cabs originais: restaurar um cab traz de volta o modelo exato da Line 6.",
+"To start, import the official firmware file of your pedal (.phf). The app keeps it as the backup of every original cab: restoring a cab brings back the exact Line 6 model."
+],
+[
+"Importar .phf oficial…",
+"Import official .phf…"
+],
+[
+"Mudanças ainda não estão no pedal",
+"Changes not on the pedal yet"
+],
+[
+"— dá para ouvi-las com ▶ A / ▶ B enquanto o pedal roda o firmware próprio",
+"— you can hear them with ▶ A / ▶ B while the pedal runs the custom firmware"
+],
+[
+"Sincronizar pedal…",
+"Sync pedal…"
+],
+[
+"Pedal atualizado",
+"Pedal up to date"
+],
+[
+"cabs de IR com 8 IRs de microfone (cerca de 120 se cada um usar uma só IR sem variantes)",
+"IR cabs with 8 mic IRs (about 120 if each uses a single IR without variants)"
+],
+[
+"Cabs",
+"Cabs"
+],
+[
+"variantes de microfone",
+"mic variants"
+],
+[
+"Trocar IR…",
+"Change IR…"
+],
+[
+"Substituir por IR…",
+"Replace with IR…"
+],
+[
+"Restaurar original",
+"Restore original"
+],
+[
+"Remover este cab de IR? Presets que o usam vão precisar de outro cab.",
+"Remove this IR cab? Presets that use it will need another cab."
+],
+[
+"Restaurar o cab original da Line 6?",
+"Restore the original Line 6 cab?"
+],
+[
+"Adicionar novo cab de IR…",
+"Add new IR cab…"
+],
+[
+"Efeitos no firmware",
+"Effects in the firmware"
+],
+[
+"Cabs de IR (HD Desktop)…",
+"IR cabs (HD Desktop)…"
+],
+[
+"Original",
+"Original"
+],
+[
+"Sua IR",
+"Your IR"
+],
+[
+"Novo cab de IR",
+"New IR cab "
+],
+[
+"Pago (bloqueado)",
+"Paid (locked)"
+],
+[
+"Amp",
+"Amp"
 ]
 ]

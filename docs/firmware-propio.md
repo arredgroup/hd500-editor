@@ -22,6 +22,27 @@ verificó y qué no. Para escribir efectos nuevos, ver [`firmware/README.md`](..
 NAM (Neural Amp Modeler) no es viable en este DSP: un modelo NAM "nano" necesita varias veces la capacidad total del
 ADSP-21369 a 48 kHz. Las IR sí caben.
 
+## Biblioteca de cabs IR (flujo recomendado)
+
+**Archivo ▸ IR cabs (HD Desktop)…** reúne todo en un solo lugar:
+
+1. **Importar el `.phf` oficial** una vez. La app lo guarda como respaldo exacto de todos los cabs de Line 6
+   (los cabs de Line 6 son modelos, no IR: restaurar uno = volver a usar su receta original, bit a bit).
+2. **Reemplazar** un cab gratuito con tu IR (1 WAV con variantes por micrófono, o hasta 8 WAV, uno por micrófono),
+   con nombre nuevo opcional. Todos los presets que usan ese cab —también los de fábrica— suenan con tu IR, y el
+   micrófono del preset elige cuál de los 8. Los 4 cabs de pago no se pueden reemplazar.
+3. **Añadir** cabs IR nuevos: reciben un id fijo (`0x01070017`, `0x01070018`, …) que nunca se reutiliza, para que los
+   presets que los usan no cambien de cab aunque borres otros.
+4. **Escuchar** al instante (▶ A / ▶ B) por USB, sin instalar, si la pedalera ya tiene el firmware propio.
+5. **Sync pedal…**: genera el firmware con toda la biblioteca (y los efectos elegidos) desde el `.phf` oficial y lo
+   instala. La app recuerda lo instalado y avisa cuando hay cambios pendientes.
+
+El editor muestra los cabs reemplazados con su nombre nuevo y los cabs nuevos en el selector de cabs del preset.
+
+Capacidad (tabla de modelos de 1,5 MB, ~535 KB libres): ~20 cabs con 8 IR distintas (≈26 KB cada uno) o ~120 si cada
+uno usa una sola IR sin variantes (se guarda una vez y los 8 micrófonos apuntan a ella). En un preset suenan 2 IR a la
+vez (amplificadores A y B), 3,3 % del DSP cada una. Los datos se guardan en `~/.local/share/hd500-editor/firmware/`.
+
 ## Generar el firmware
 
 Necesitas el `.phf` oficial de tu pedal (el que instala Line 6 Monkey / el actualizador; el repositorio **no** lo
@@ -111,6 +132,9 @@ amplificadores pueden tener IR a la vez.
 | ARM emulado manda el programa al DSP | 50 032 palabras = original + 342 de bloques propios; memoria resultante idéntica salvo lo previsto |
 | ARM emulado carga un preset con el cab IR (cada micrófono) | elige la variante correcta y manda la receta al DSP |
 | DSP simulado arrancado con ese flujo | salida = convolución NumPy a **−132 dB**; 3,3 % del DSP |
+| Cab de Line 6 reemplazado por IR (412 Greenback 25), micrófonos 0, 3 y 7 | −131 a −132 dB frente a cada variante |
+| Cab IR con una sola IR guardada una vez, micrófonos 0 y 5 | −132 dB |
+| Cab no reemplazado en el firmware propio | salida idéntica bit a bit a la del firmware oficial |
 | Variantes de mic: el pedal elige la de cada micrófono | 57 On/Off, 4038, 87: −132 a −135 dB |
 | IR en vivo (2 tramas USB, 1152 palabras) | salida = nueva IR a **−133 dB** |
 | Decimador / Ganancia en un bloque FX del preset | salida = `referencia.py` a −90 / −96 dB (límite: el motor evalúa las curvas con ~2⁻¹⁵ de precisión) |

@@ -2,6 +2,7 @@
 import { createServer } from 'http';
 import { readFileSync, existsSync, mkdirSync, writeFileSync, unlinkSync } from 'fs';
 import { pathToFileURL } from 'url';
+import { join } from 'path';
 import { Pod, SETS, PRESETS_PER_SET } from '../core/device.mjs';
 import { deviceVisible, prepareDevice, openDevice } from '../core/transport.mjs';
 import { buildFirmware } from '../core/firmware/construir.mjs';
@@ -9,12 +10,13 @@ import { listEffects } from '../core/firmware/efectos.mjs';
 import { irFromWav, micVariantsFromWav, MICS } from '../core/firmware/ir.mjs';
 import { irWords, passthroughFrames, CAB_SLOT } from '../core/firmware/vivo.mjs';
 import { installFirmware, installRegions } from '../core/firmware/instalar.mjs';
+import { IrLibrary } from '../core/firmware/biblioteca.mjs';
 import { PID_DESKTOP } from '../core/transport.mjs';
-let fwJob = null;   // instalación en curso: { state, done, total, error, startedAt }
+let fwJob = null, irLib = null;   // instalación en curso: { state, done, total, error, startedAt }
 import { DemoPod } from './demo-device.mjs';
 const DEMO = !!process.env.HD500_DEMO; // pedal simulado, sem hardware
 import { sanitize } from './limits.mjs';
-import { Preset, catalog, chainOf, FS_NAMES, CTL_NAMES, INPUT1, INPUT2, INZ, LANES } from '../core/preset.mjs';
+import { Preset, catalog, applyIrLibrary, chainOf, FS_NAMES, CTL_NAMES, INPUT1, INPUT2, INZ, LANES } from '../core/preset.mjs';
 import * as Lib from '../core/library.mjs';
 import * as Drv from '../core/driver.mjs';
 import { EditQueue, GestureHistory, FAST_EDITS } from './edit-flow.mjs';
@@ -316,21 +318,36 @@ const routes = {
     if (confirm !== 'INSTALL') throw new Error('confirmation required');
     if (fwJob?.state === 'running') throw new Error('an installation is already running');
     if (typeof phf !== 'string' || !phf) throw new Error('missing firmware file (.phf)');
-    const data = Buffer.from(phf, 'base64');
-    installRegions(data);                                   // valida el formato antes de tocar nada
-    if (DEMO) { fwJob = { state: 'done', done: 1, total: 1, demo: true }; return fwJob; }
-    if (pod) await drop();                                  // libera el USB del editor
-    await prepareDevice();
-    const dev = await openDevice();
-    if (dev.productId != null && dev.productId !== PID_DESKTOP) { await dev.close(); throw new Error('installing is only supported on the POD HD Desktop'); }
-    fwJob = { state: 'running', done: 0, total: 1, startedAt: Date.now() };
-    installFirmware(dev, data, p => Object.assign(fwJob, p))
-      .then(() => Object.assign(fwJob, { state: 'done', done: fwJob.total }))
-      .catch(e => Object.assign(fwJob, { state: 'error', error: e.message }))
-      .finally(() => dev.close().catch(() => {}));
-    return fwJob;
+    return startInstall(Buffer.from(phf, 'base64'));
   },
-  'GET /api/firmware/install': async () => fwJob ?? { state: 'idle' },
+  'GET /api/firmware/install': async () => (fwJob ? { ...fwJob, onDone: undefined } : { state: 'idle' }),
+
+  // --- biblioteca de cabs IR (reemplazar cabs gratuitos, añadir nuevos, sincronizar la pedalera) ----------------
+  'GET /api/irlib': async () => lib().view(),
+  'POST /api/irlib/official': async ({ phf }) => { const r = lib().setOfficial(Buffer.from(String(phf), 'base64')); syncCatalog(); return r; },
+  'POST /api/irlib/cab': async body => { const e = lib().setCab(body); syncCatalog(); return { key: e.key, id: e.id }; },
+  'POST /api/irlib/remove': async ({ key }) => { lib().remove(key); syncCatalog(); return { ok: true }; },
+  'POST /api/irlib/effects': async ({ effects }) => { lib().setEffects(effects); return { ok: true }; },
+  // escuchar un cab de la biblioteca sin instalar (necesita el firmware propio y un cab IR sonando en ese camino)
+  'POST /api/irlib/audition': async ({ key, mic = 0, path = 'A' }) => {
+    const c = lib().data.cabs.find(x => x.key === key); if (!c) throw new Error('unknown cab');
+    const slot = CAB_SLOT[path]; if (!slot) throw new Error('path must be A or B');
+    const irs = lib().irsOf(c), frames = passthroughFrames(irWords(slot, irs[Math.min(Number(mic) || 0, irs.length - 1)]));
+    if (DEMO) return { ok: true, frames: frames.length, demo: true };
+    if (!pod) await connect();
+    await pod.passthrough(frames); return { ok: true, frames: frames.length };
+  },
+  // generar el firmware con toda la biblioteca e instalarlo (mismo trabajo en segundo plano que /firmware/install)
+  'POST /api/irlib/sync': async ({ confirm }) => {
+    if (confirm !== 'INSTALL') throw new Error('confirmation required');
+    if (fwJob?.state === 'running') throw new Error('an installation is already running');
+    const built = lib().build();
+    const job = await startInstall(built.data);
+    job.report = built.report;
+    job.onDone = () => { lib().markInstalled(built.hash); syncCatalog(); };
+    if (job.state === 'done') job.onDone();                 // demo: termina en el acto
+    return { ...job, onDone: undefined };
+  },
   'GET /api/globals': async () => pod.globals(),
   // read-only probe of a wider id range (finding where the pedal keeps settings we have not located yet)
   'POST /api/globals/probe': async ({ from = 0, to = 0x3f }) => pod.globals(Array.from({ length: Math.max(0, Math.min(to, 0xff) - from + 1) }, (_, i) => from + i)),
@@ -346,7 +363,7 @@ export async function handleRequest(req, res) {
   const url = new URL(req.url, 'http://x'), key = `${req.method} ${url.pathname}`;
   try {
     const denied = guard(req); if (denied) return json(res, 403, { error: denied });
-    if (key.startsWith('POST /api/firmware/') && req.headers['x-hd500-actor'] === 'ai') return json(res, 403, { error: 'firmware tools are only available from the app window' });
+    if ((key.startsWith('POST /api/firmware/') || key.startsWith('POST /api/irlib/')) && req.headers['x-hd500-actor'] === 'ai') return json(res, 403, { error: 'firmware tools are only available from the app window' });
     if (key === 'POST /api/driver/install' && req.headers['x-hd500-actor'] === 'ai') return json(res, 403, { error: 'driver installation is only available from the app window' });
     // Com o MCP desligado a IA só enxerga o catálogo e o próprio estado do interruptor; o resto é recusado.
     if (!mcpEnabled && req.headers['x-hd500-actor'] === 'ai' && key !== 'GET /api/catalog' && key !== 'GET /api/mcp')
@@ -359,7 +376,7 @@ export async function handleRequest(req, res) {
       if (editing) { try { sanitize(body, preset); } catch (e) { return json(res, 400, { error: e.message }); } }
       if (editing && body.gesture != null && !['start', 'move', 'end'].includes(body.gesture)) throw new Error('invalid gesture');
       const run = async () => {
-        const needsPod = !/catalog|reconnect|disconnect|backups\/detailed|backups$|diagnose|api\/ai$|api\/mcp$|driver\/install$|state$|api\/firmware\//.test(key);
+        const needsPod = !/catalog|reconnect|disconnect|backups\/detailed|backups$|diagnose|api\/ai$|api\/mcp$|driver\/install$|state$|api\/firmware\/|api\/irlib/.test(key);
         if (needsPod && fwJob?.state === 'running') throw new Error('installing firmware: wait until it finishes');
         if (needsPod) await connect();
         if (editing) sanitize(body, preset); // revalida contra o preset atual: uma troca de modelo/preset pode ter rodado antes desta edição
@@ -393,6 +410,24 @@ export async function handleRequest(req, res) {
 }
 const server = createServer(handleRequest);
 
+// --- firmware propio: instalación en segundo plano y biblioteca de IR -----------------------------------------------
+function lib() { return irLib ??= new IrLibrary(join(DATA_DIR, 'firmware')); }
+function syncCatalog() { try { const l = lib(); applyIrLibrary(l.catalogOverlay(), l.pending() ? 'pending' : 'installed'); } catch {} }
+async function startInstall(data) {
+  installRegions(data);                                     // valida el formato antes de tocar nada
+  if (DEMO) { fwJob = { state: 'done', done: 1, total: 1, demo: true }; return fwJob; }
+  if (pod) await drop();                                    // libera el USB del editor
+  await prepareDevice();
+  const dev = await openDevice();
+  if (dev.productId != null && dev.productId !== PID_DESKTOP) { await dev.close(); throw new Error('installing is only supported on the POD HD Desktop'); }
+  const job = fwJob = { state: 'running', done: 0, total: 1, startedAt: Date.now() };
+  installFirmware(dev, data, p => Object.assign(job, p))
+    .then(() => { Object.assign(job, { state: 'done', done: job.total }); job.onDone?.(); })
+    .catch(e => Object.assign(job, { state: 'error', error: e.message }))
+    .finally(() => dev.close().catch(() => {}));
+  return job;
+}
+
 // conecta sozinho ao ligar o pedal e solta ao desconectar o cabo
 let watching = null, connecting = false;
 function watch() {
@@ -405,7 +440,7 @@ function watch() {
     } catch {}
   }, 2500);
 }
-export const start = (port = PORT) => new Promise((res, rej) => { server.once('error', rej); server.listen(port, '127.0.0.1', () => { watch(); const p = server.address().port; if (!DEMO) { try { mkdirSync(DATA_DIR, { recursive: true }); writeFileSync(PORT_FILE, JSON.stringify({ port: p, pid: process.pid, at: Date.now() })); } catch {} } res(p); }); });
+export const start = (port = PORT) => new Promise((res, rej) => { server.once('error', rej); server.listen(port, '127.0.0.1', () => { watch(); syncCatalog(); const p = server.address().port; if (!DEMO) { try { mkdirSync(DATA_DIR, { recursive: true }); writeFileSync(PORT_FILE, JSON.stringify({ port: p, pid: process.pid, at: Date.now() })); } catch {} } res(p); }); });
 export async function stop() { clearInterval(watching); try { if (!DEMO) unlinkSync(PORT_FILE); } catch {} await drop(); server.close(); }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) { // executado direto: node app/server.mjs

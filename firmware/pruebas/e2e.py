@@ -86,6 +86,8 @@ if modo == 'cab':
     blob = next(m for m in msgs if m['tipo'] == 5 and m['palabras'][0] & 0xFFFF == 0x21)
     print(f'3) ARM: {len(msgs)} mensajes; posición 0x21: modelo {blob["palabras"][3]:#x}')
     b = BloqueReal(msgs_f, slot=0x21); y = b.proceso(x)
+    if os.environ.get('SALIDA_NPY'): np.save(os.environ['SALIDA_NPY'], y)     # salida cruda (comparar firmwares)
+    if sys.argv[6] == '-': print('3b) salida guardada'); sys.exit(0)
     # .npy = coeficientes exactos (p. ej. una variante de mic ya preparada); .wav = se prepara como en el constructor
     h = np.load(sys.argv[6]) if sys.argv[6].endswith('.npy') else F.leer_wav(sys.argv[6], 384)
     yr = np.convolve(x.astype(np.float64), h.astype(np.float64))[:T]

@@ -14,6 +14,27 @@ for (const e of catalog.pedals) {
 const ALL = [...catalog.amps, ...catalog.cabs, ...catalog.pedals];
 const byType = new Map(ALL.map(e => [e.type, e]));
 
+/** Firmware propio: muestra los cabs de la biblioteca de IR (reemplazados con su nombre nuevo y cabs nuevos).
+ *  list: [{ id, name, mode: 'replace'|'new' }]; state: 'installed' | 'pending'. Se puede llamar varias veces. */
+export function applyIrLibrary(list, state = 'installed') {
+  for (let i = catalog.cabs.length - 1; i >= 0; i--) {
+    const c = catalog.cabs[i];
+    if (c.irNew) { catalog.cabs.splice(i, 1); byType.delete(c.type); continue; }
+    if (c.originalName) { c.name = c.originalName; delete c.originalName; delete c.ir; }
+  }
+  const donor = byType.get(0x0107000E) ?? catalog.cabs.find(c => c.type !== NO_CAB_TYPE);
+  for (const r of list) {
+    if (r.mode === 'replace') {
+      const e = byType.get(r.id); if (!e) continue;
+      e.originalName = e.name; if (r.name) e.name = r.name; e.ir = state;
+    } else {
+      const e = { type: r.id, name: r.name, params: donor.params, ir: state, irNew: true };
+      catalog.cabs.push(e); byType.set(r.id, e);
+    }
+  }
+}
+const NO_CAB_TYPE = 0x0007ffff;
+
 export const ITEM_ORDER = [0, 2, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11]; // ordem em que os itens aparecem no corpo
 export const ITEM_BASE = 0x28, ITEM_SIZE = 256, PARAM_BASE = 16, PARAM_SIZE = 20, MAX_PARAMS = 12;
 export const itemKind = id => (id === 0 || id === 2 ? 'amp' : id === 1 || id === 3 ? 'cab' : 'fx');

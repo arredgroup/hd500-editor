@@ -12,15 +12,16 @@ import { prepareIr } from './ir.mjs';
  * @param {Buffer} phf  firmware oficial (.phf) sin modificar
  * @param {object} opts
  *   effects: ids (carpetas de firmware/efectos) o efectos ya cargados con loadEffect()
- *   cabs: [{ name, irs: [Float32Array|Array, ...hasta 8 (uno por micrófono)] }]  (necesita el efecto 'conv_ir')
+ *   cabs: [{ name, irs: [Float32Array|Array, ...hasta 8 (uno por micrófono)] }]  cabs NUEVOS (necesita 'conv_ir')
+ *   replace: [{ id, name?, irs }]  reemplazar el sonido de cabs gratuitos existentes por IR (necesita 'conv_ir')
  * @returns {{ data: Buffer, report: string[], ids: object }}
  */
-export function buildFirmware(phf, { effects = [], cabs = [], effectsDir = EFFECTS_DIR } = {}) {
+export function buildFirmware(phf, { effects = [], cabs = [], replace = [], effectsDir = EFFECTS_DIR } = {}) {
   const { orig, image } = readPhf(phf);
   const l6 = readL6ia(image), before = readL6ia(image);
   const fx = effects.map(e => (typeof e === 'string' ? loadEffect(join(effectsDir, e)) : e));
   if (new Set(fx.map(e => e.id)).size !== fx.length) throw new Error('an effect was selected twice');
-  const report = [], ids = { cabs: [], effects: [] };
+  const report = [], ids = { cabs: [], replaced: [], effects: [] };
 
   const ia = armSection(l6.secs); if (ia < 0) throw new Error('firmware without ARM image');
   const arm0 = l6.secs[ia].data;
@@ -35,17 +36,25 @@ export function buildFirmware(phf, { effects = [], cabs = [], effectsDir = EFFEC
   const it = l6tdSection(l6.secs); if (it < 0) throw new Error('firmware without L6TD table');
   const td = new L6TD(l6.secs[it].data); let changed = false;
   for (const e of fx) {
-    if (e.man.tipo === 'cab-ir' && cabs.length) {
+    if (e.man.tipo === 'cab-ir' && (cabs.length || replace.length)) {
       const ir = e.man.ir, n = ir.coeficientes;
-      const list = cabs.map(c => ({ name: c.name, irs: c.irs.slice(0, 8).map(h => (h.length === n && h instanceof Float32Array ? h : prepareIr(Float64Array.from(h), n))) }));
-      const got = td.addIrCabs(list, ir); ids.cabs.push(...got.map((id, k) => ({ id, name: cabs[k].name }))); changed = true;
-      report.push(`IR cabs: ${got.map((id, k) => `${cabs[k].name} (0x${id.toString(16)})`).join(', ')}`);
+      const prep = irs => irs.slice(0, 8).map(h => (h.length === n && h instanceof Float32Array ? h : prepareIr(Float64Array.from(h), n)));
+      if (new Set(replace.map(r => r.id)).size !== replace.length) throw new Error('a cab was replaced twice');
+      for (const r of replace) {
+        const before = td.listCabs().find(c => c.id === r.id)?.name;
+        td.replaceCab(r.id, prep(r.irs), ir, r.name || null); ids.replaced.push({ id: r.id, name: r.name || before }); changed = true;
+        report.push(`cab 0x${r.id.toString(16)} "${before}" replaced by IR${r.name ? ` ("${r.name}")` : ''}`);
+      }
+      if (cabs.length) {
+        const got = td.addIrCabs(cabs.map(c => ({ name: c.name, irs: prep(c.irs), id: c.id })), ir); ids.cabs.push(...got.map((id, k) => ({ id, name: cabs[k].name }))); changed = true;
+        report.push(`IR cabs: ${got.map((id, k) => `${cabs[k].name} (0x${id.toString(16)})`).join(', ')}`);
+      }
     } else if (e.man.tipo === 'fx' && e.man.modelo_l6td) {
       const id = td.addFx(e.man.modelo_l6td, e.model); ids.effects.push({ id, name: e.man.modelo_l6td.nombre }); changed = true;
       report.push(`effect model: ${e.man.modelo_l6td.nombre} (0x${id.toString(16)})`);
     }
   }
-  if (cabs.length && !fx.some(e => e.man.tipo === 'cab-ir')) throw new Error('IR cabs need the convolution effect (conv_ir)');
+  if ((cabs.length || replace.length) && !fx.some(e => e.man.tipo === 'cab-ir')) throw new Error('IR cabs need the convolution effect (conv_ir)');
   if (changed) l6.secs[it].data = td.bytes();
 
   const img2 = writeL6ia(l6), data = writePhf(orig, img2);

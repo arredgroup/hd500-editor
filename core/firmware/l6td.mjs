@@ -2,6 +2,8 @@
 // (nombre y controles que muestra el pedal) y su receta para el DSP ('DMS6' simple o 'DCS6' compuesto).
 // Sólo se AÑADEN modelos; los existentes (y los de pago) no se tocan. Referencia: fwbuild.py (clase L6TD).
 const CAT_CABS = 0x30;
+// Cabs de los paquetes de pago: nunca se reemplazan ni se tocan.
+export const PAID_CABS = new Set([0x1070013, 0x1070014, 0x1070015, 0x1070016]);
 export const num = v => (typeof v === 'string' ? parseInt(v, 16) : Number(v));
 const f32 = x => { const b = Buffer.alloc(4); b.writeFloatLE(x); return b.readUInt32LE(); };
 const u32s = ws => { const b = Buffer.alloc(4 * ws.length); ws.forEach((w, k) => b.writeUInt32LE(w >>> 0, 4 * k)); return b; };
@@ -43,25 +45,59 @@ export class L6TD {
     this.d.writeUInt32LE(idx.length + entries.length, p); this.d.writeUInt32LE(pos, p + 4);
   }
 
-  /** cabs: [{name, irs: [Float32Array x hasta 8]}] -> ids nuevos. Las variantes 8/9 se copian del cab donante. */
-  addIrCabs(cabs, ir) {
-    const { e: don } = this.find(num(ir.cab_donante)), comp = don[3];
+  /** Cabs de la tabla: [{ id, name, paid }]. */
+  listCabs() {
+    return this.index(CAT_CABS).map(([id, , desc]) => ({ id, name: this.d.toString('latin1', desc + 0x30, desc + 0x50).replace(/\0.*$/s, ''), paid: PAID_CABS.has(id) }));
+  }
+
+  /** Receta compuesta DCS6: 8 variantes de micrófono (las iguales se guardan una vez) + variantes 8/9 dadas. */
+  irComposite(irs, ir, var89) {
+    const recipes = [], uniq = [];
+    for (let i = 0; i < 8; i++) {
+      const h = irs[i % irs.length];
+      let k = uniq.indexOf(h); if (k < 0) { uniq.push(h); recipes.push(dms6(irRecipe(h, ir))); k = uniq.length - 1; }
+      recipes[`m${i}`] = k;
+    }
+    const blobs = [...recipes, ...var89], rel = [], parts = []; let len = 0;
+    for (const v of blobs) { rel.push(48 + len); parts.push(v); len += v.length; const r = len % 16; if (r) { parts.push(Buffer.alloc(16 - r)); len += 16 - r; } }
+    const offs = [...Array.from({ length: 8 }, (_, i) => rel[recipes[`m${i}`]]), rel[recipes.length], rel[recipes.length + 1]];
+    return Buffer.concat([Buffer.from('DCS6', 'latin1'), u32s([40 + len, ...offs]), ...parts]);
+  }
+  variants89(comp) {
     const offs = Array.from({ length: 10 }, (_, k) => this.W(comp + 8 + 4 * k));
-    const var89 = [8, 9].map(i => Buffer.from(this.d.subarray(comp + offs[i], comp + offs[i] + 8 + this.W(comp + offs[i] + 4))));
+    return [8, 9].map(i => Buffer.from(this.d.subarray(comp + offs[i], comp + offs[i] + 8 + this.W(comp + offs[i] + 4))));
+  }
+
+  /** Reemplaza el sonido de un cab GRATUITO por IR (sus 8 micrófonos); opcionalmente le cambia el nombre.
+   *  La receta original queda en la tabla (sin usar): restaurar = volver a construir sin reemplazarlo. */
+  replaceCab(id, irs, ir, name = null) {
+    if (PAID_CABS.has(id)) throw new Error('paid cabs cannot be replaced');
+    const idx = this.index(CAT_CABS), i = idx.findIndex(e => e[0] === id);
+    if (i < 0) throw new Error(`cab 0x${id.toString(16)} not found`);
+    const [, , desc, comp] = idx[i];
+    if (this.d.toString('latin1', comp, comp + 4) !== 'DCS6') throw new Error('unexpected cab recipe');
+    const pos = this.align(); this.append(this.irComposite(irs, ir, this.variants89(comp)));
+    this.d.writeUInt32LE(pos, this.W(CAT_CABS + 4) + 16 * i + 12);
+    if (name) { this.d.fill(0, desc + 0x30, desc + 0x50); Buffer.from(String(name), 'latin1').copy(this.d, desc + 0x30, 0, 31); }
+    return id;
+  }
+
+  /** cabs nuevos: [{name, irs: [Float32Array x hasta 8], id?}] -> ids nuevos (id fijo si se da). Las variantes 8/9 se copian del cab donante. */
+  addIrCabs(cabs, ir) {
+    const { e: don } = this.find(num(ir.cab_donante)), var89 = this.variants89(don[3]);
     const existing = this.ids(), news = [];
     let id = num(ir.cab_id_inicial);
-    for (const { name, irs } of cabs) {
+    for (const { name, irs, id: fixed } of cabs) {
       if (!irs.length) throw new Error(`IR cab "${name}" has no IRs`);
-      while (existing.has(id)) id++;
+      if (fixed != null) {                     // id fijo (biblioteca): los presets que lo usan siguen apuntando a él
+        if (existing.has(fixed) || (fixed & 0xFFFF0000) !== 0x01070000) throw new Error(`IR cab id 0x${fixed.toString(16)} not available`);
+        id = fixed;
+      } else while (existing.has(id)) id++;
       const desc = this.align();
       const nb = Buffer.alloc(32); Buffer.from(String(name), 'latin1').copy(nb, 0, 0, 31);
       const tag = Buffer.alloc(32); tag.write('HD Cab:', 'latin1');
       this.append(Buffer.concat([u32s([id, 0, 0, 0]), tag, nb]));
-      const cpos = this.align();
-      const variants = [...Array.from({ length: 8 }, (_, i) => dms6(irRecipe(irs[i % irs.length], ir))), ...var89];
-      const rel = [], parts = []; let len = 0;
-      for (const v of variants) { rel.push(48 + len); parts.push(v); len += v.length; const r = len % 16; if (r) { parts.push(Buffer.alloc(16 - r)); len += 16 - r; } }
-      this.append(Buffer.concat([Buffer.from('DCS6', 'latin1'), u32s([40 + len, ...rel]), ...parts]));
+      const cpos = this.align(); this.append(this.irComposite(irs, ir, var89));
       news.push([id, 0, desc, cpos]); existing.add(id);
     }
     this.addToIndex(CAT_CABS, news);

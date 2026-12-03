@@ -88,8 +88,14 @@ export async function openFirmware() {
 
 /** Instala un .phf (base64) con el modo actualización del propio pedal, tras una confirmación explícita. */
 export async function install(data) {
-  const ok = await new Promise(res => {
-    const box = h('div', {},
+  if (!(await confirmInstall())) return;
+  await runInstall(() => api('firmware/install', { phf: typeof data === 'string' ? data : bytesToB64(data), confirm: 'INSTALL' }));
+}
+
+/** Confirmación con los riesgos (devuelve true si el usuario acepta). */
+export function confirmInstall(extra = null) {
+  return new Promise(res => {
+    const box = h('div', {}, extra,
       h('p', {}, 'This writes the firmware into the pedal (main program and model table only; your presets and the backup copy are not touched). It takes a few minutes.'),
       h('ul', {}, h('li', {}, 'Do not unplug the pedal or close the app until it finishes.'),
         h('li', {}, 'If it is interrupted while writing the main program, the pedal starts from its backup copy: power-cycle it and install again.'),
@@ -98,20 +104,23 @@ export async function install(data) {
       h('div', { class: 'ios-action' }, h('button', { type: 'button', onClick: () => res(document.getElementById('fw-ack')?.checked) }, 'Install')));
     modal('Install firmware on the pedal', box, { onClose: () => res(false) });
   });
-  if (!ok) return;
+}
+
+/** Lanza la instalación con 'start' y muestra el progreso hasta el final. */
+export async function runInstall(start) {
   const bar = h('progress', { max: 1, value: 0, style: { width: '100%' } }), txt = h('p', {}, 'Starting…');
   modal('Installing firmware', h('div', {}, txt, bar));
   try {
-    await api('firmware/install', { phf: typeof data === 'string' ? data : bytesToB64(data), confirm: 'INSTALL' });
+    await start();
     for (;;) {
       await new Promise(r => setTimeout(r, 700));
       const j = await api('firmware/install');
       bar.max = j.total || 1; bar.value = j.done || 0;
       txt.textContent = `${tr('Writing')} ${j.region === 13 ? tr('model table') : tr('main program')}: ${Math.round(100 * (j.done || 0) / (j.total || 1))} %`;
-      if (j.state === 'done') { txt.textContent = tr('Done. Turn the pedal off and on again to start the new firmware.'); return; }
+      if (j.state === 'done') { txt.textContent = tr('Done. Turn the pedal off and on again to start the new firmware.'); return true; }
       if (j.state === 'error') throw new Error(j.error);
     }
-  } catch (e) { txt.textContent = String(e.message || e); fail(e); }
+  } catch (e) { txt.textContent = String(e.message || e); fail(e); return false; }
 }
 
 /** Instalar un .phf ya generado (o el oficial, para volver atrás). */
