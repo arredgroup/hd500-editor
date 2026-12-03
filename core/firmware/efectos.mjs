@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { templateAddress } from './dsp.mjs';
-import { num } from './l6td.mjs';
+import { num, fxModels } from './l6td.mjs';
 
 export const EFFECTS_DIR = fileURLToPath(new URL('../../firmware/efectos/', import.meta.url));
 
@@ -29,6 +29,7 @@ export function listEffects(dir = EFFECTS_DIR) {
   return readdirSync(dir, { withFileTypes: true }).filter(d => d.isDirectory() && existsSync(join(dir, d.name, 'efecto.json'))).map(d => {
     const m = JSON.parse(readFileSync(join(dir, d.name, 'efecto.json'), 'utf8'));
     return { id: m.id, name: m.nombre, type: m.tipo, description: m.descripcion, instructions: m.codigo?.instrucciones ?? null,
-      org: m.codigo?.org ?? null, model: m.modelo_l6td ? { id: m.modelo_l6td.id, name: m.modelo_l6td.nombre } : null };
+      org: m.codigo?.org ?? null, models: fxModels(m).map(x => ({ id: x.id, name: x.nombre, donor: x.donante })),
+      model: fxModels(m)[0] ? { id: fxModels(m)[0].id, name: fxModels(m)[0].nombre } : null };
   });
 }

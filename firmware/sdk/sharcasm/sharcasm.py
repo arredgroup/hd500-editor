@@ -133,13 +133,20 @@ def encode_compute(text):
     cands = _SHAPES.get(_shape(text))
     if not cands:
         e = AsmError(f'operación de cálculo no soportada: "{text}"'); _COMP_CACHE[text] = e; raise e
-    found = (ctypes.c_uint32 * 4)(); total = 0; first = None
+    found = (ctypes.c_uint32 * 64)(); total = 0; first = None; todos = []
     for mask in sorted({m for _, m in cands}):
         fixed = [c for c, m in cands if m == mask]
         arr = (ctypes.c_uint32 * len(fixed))(*fixed)
-        n = _lib.sd_count_compute(text.encode(), arr, len(fixed), mask, 4, found)
+        n = _lib.sd_count_compute(text.encode(), arr, len(fixed), mask, 64, found)
         if n and first is None: first = found[0]
+        todos += list(found)[:min(n, 64)]
         total += n
+    # Operaciones de un solo operando (RECIPS, RSQRTS, ABS...): el campo Ry (bits 3..0) no se usa ni se muestra.
+    # Si todas las codificaciones válidas difieren SÓLO en ese campo, son equivalentes: se elige Ry = Rx.
+    m1 = re.fullmatch(r'F(\d+) = (RECIPS|RSQRTS|ABS|MANT|LOGB) F(\d+)', text)
+    if total > 1 and m1 and len(todos) == total and len({c & ~0xF for c in todos}) == 1:
+        rx = int(m1.group(3)); elegido = (todos[0] & ~0xF) | rx
+        if elegido in todos: _COMP_CACHE[text] = elegido; return elegido
     if total == 0:
         e = AsmError(f'no encontré codificación para el cálculo "{text}"')
     elif total > 1:

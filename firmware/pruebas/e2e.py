@@ -120,12 +120,13 @@ else:
         for i in range(0, len(p) - 1):
             if m['tipo'] == 4 and p[i] >> 24 == 0x30 and (p[i] >> 16) & 0xFF == slot: ctrl[p[i] & 0xF] = f32(p[i + 1])
     rec = blob['palabras'][2:]
-    curvas = {}
+    curvas = {}; fijos = {}
     for i in range(0, len(rec) - 1, 2):
         k, v = rec[i], rec[i + 1]
+        if k >> 28 == 2 and (k >> 10) & 0xF == 1: fijos[k & 0x3FF] = f32(v)      # parámetro fijo del modelo
         if k >> 28 == 4: curvas.setdefault(k & 0x3FF, {})['c'] = v >> 16
         if k >> 28 == 5: curvas.setdefault(k & 0x3FF, {}).setdefault('p', {})[(k >> 22) & 0xF] = f32(v)
-    par = {}
+    par = dict(fijos)
     for p, c in curvas.items():
         pts = [c['p'][k] for k in range(9)]; cv = ctrl.get(c['c'], 0.0)
         par[p] = float(np.interp(cv, np.linspace(0, 1, 9), pts))

@@ -38,13 +38,15 @@ test('Thumb BL encoding matches the original firmware call', () => {
   assert.equal(bl(0x80587C98, 0x80587C00).toString('hex'), 'fff7b2ff');
 });
 
-test('effect packages load, symbols resolve and fit in the free DSP RAM together', () => {
-  const list = listEffects(); assert.ok(list.some(e => e.id === 'conv_ir') && list.some(e => e.id === 'decimador'));
-  const fx = list.map(e => loadEffect(join(EFFECTS_DIR, e.id)));
-  const extra = extraBlocks(fx.map(e => ({ org: e.org, code: e.code })), fx.flatMap(e => e.entries));
-  const bl = readBlocks(extra);
+test('effect packages load, symbols resolve, and the default set fits in the free DSP RAM', () => {
+  const list = listEffects(); assert.ok(['conv_ir', 'decimador', 'overdrive'].every(id => list.some(e => e.id === id)));
+  const all = list.map(e => loadEffect(join(EFFECTS_DIR, e.id)));
+  for (const e of all) for (const { words } of e.entries) assert.ok(words.every(Number.isInteger));
+  // conjunto por defecto: convolución de IR + overdrives (los ejemplos decimador/ganancia comparten memoria con ellos)
+  const fx = all.filter(e => ['conv_ir', 'overdrive'].includes(e.id));
+  const bl = readBlocks(extraBlocks(fx.map(e => ({ org: e.org, code: e.code })), fx.flatMap(e => e.entries)));
   assert.equal(bl.filter(b => b.t === 5).length, fx.length);
-  for (const e of fx) for (const { words } of e.entries) assert.ok(words.every(Number.isInteger));
+  assert.deepEqual(listEffects().find(e => e.id === 'overdrive').models.map(m => m.name), ['Centavo', 'Obsesivo']);
   assert.throws(() => extraBlocks([{ org: 0x93F80, code: Buffer.alloc(6 * 200) }], []), /outside/);
   assert.throws(() => extraBlocks([{ org: 0x93E00, code: Buffer.alloc(60) }, { org: 0x93E05, code: Buffer.alloc(60) }], []), /overlaps/);
 });
@@ -55,6 +57,11 @@ test('recipes: IR coefficients and control curves', () => {
   const f = fxRecipe(0x806, [{ control: 5, param: 2, puntos: [0, 0, 0, 0, 0, 0, 0, 0, 1] }]);
   assert.equal(f[2], 0x40000402); assert.equal(f[3], 5 << 16);
   assert.equal(f[4], 0x50000402); assert.equal(f[20], 0x52000402); assert.equal(f[21], 0x3F800000);
+  // parámetros fijos: 0x20000000|(sub<<10|param) = valor, antes de las curvas (como en las recetas de Line 6)
+  const g = fxRecipe(0x811, [{ control: 1, param: 2, puntos: Array(9).fill(1) }], { 3: 0.25, '2:7': 1 });
+  assert.deepEqual(g.slice(0, 6), [0x10000000, 0x811, 0x20000403, 0x3E800000, 0x20000807, 0x3F800000]);
+  assert.equal(g[6], 0x40000402);
+  assert.throws(() => fxRecipe(0x811, [], { 2000: 1 }), /bad fixed/);
 });
 
 function wav16(rate, samples) {
@@ -134,6 +141,12 @@ test('build a custom firmware from the official .phf', { skip: !PHF || !existsSy
   // L6TH (tabla de modelos de pago) y todo lo demás intacto
   b.secs.forEach((s, i) => { if (s.type === 6 && s.h[3] === 0x77) assert.ok(s.data.equals(a.secs[i].data)); });
   assert.throws(() => buildFirmware(r.data, { effects: ['conv_ir'] }), /not supported/);   // no se parchea dos veces
+  // un paquete con varios modelos (Centavo y Obsesivo sobre el mismo motor) y paquetes que comparten memoria
+  const od = buildFirmware(official, { effects: ['conv_ir', 'overdrive'] });
+  assert.deepEqual(od.ids.effects.map(e => [e.id, e.name, e.donor]), [[0x020500F0, 'Centavo', 0x0205000E], [0x020500F1, 'Obsesivo', 0x0205000E]]);
+  const td = new L6TD(readL6ia(readPhf(od.data).image).secs.find(x => x.data.readUInt32LE(0) === 0x4C365444).data);
+  assert.ok(td.ids().has(0x020500F0) && td.ids().has(0x020500F1));
+  assert.throws(() => buildFirmware(official, { effects: ['overdrive', 'decimador'] }), /same DSP program memory/);
   if (process.env.HD_PHF_PY) {
     const dir = mkdtempSync(join(tmpdir(), 'fw-')), wav = join(dir, 'ir.wav');
     writeFileSync(wav, wav16(48000, [...ir].map(v => v / 2)));
@@ -162,4 +175,15 @@ test('IR library: replace free cabs, add new ones with fixed ids, restore, pendi
   lib.remove(n1.key); assert.equal(lib.pending(), true);
   assert.equal(lib.setCab({ mode: 'new', name: 'New 2', wavs: [wav] }).id, 0x01070018);   // los ids no se reutilizan
   lib.remove(r.key); assert.equal(lib.view().cabs.find(c => c.id === free.id).status, 'original');
+});
+
+test('editor catalog: custom firmware effects appear as pedals with the donor knobs, and can be removed', async () => {
+  const { catalog, applyFirmwareFx } = await import('../core/preset.mjs');
+  const n = catalog.pedals.length, screamer = catalog.pedals.find(p => p.type === 0x0205000E);
+  applyFirmwareFx([{ id: 0x020500F0, name: 'Centavo', donor: 0x0205000E }, { id: 0x020500F1, name: 'Obsesivo', donor: 0x0205000E }], 'pending');
+  const c = catalog.pedals.find(p => p.type === 0x020500F0);
+  assert.equal(c.name, 'Centavo'); assert.equal(c.group, screamer.group); assert.equal(c.params, screamer.params); assert.equal(c.fw, 'pending');
+  assert.equal(catalog.pedals.length, n + 2);
+  applyFirmwareFx([{ id: 0x0205000E, name: 'dup', donor: 0x0205000E }]);          // nunca pisa un modelo de Line 6
+  assert.equal(catalog.pedals.length, n); assert.equal(screamer.name, 'Screamer');
 });

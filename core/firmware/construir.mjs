@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { readPhf, writePhf, readL6ia, writeL6ia, armSection, l6tdSection } from './contenedor.mjs';
 import { extraBlocks, verify, streamBody } from './dsp.mjs';
 import { patchArm } from './arm.mjs';
-import { L6TD } from './l6td.mjs';
+import { L6TD, fxModels, num } from './l6td.mjs';
 import { loadEffect, EFFECTS_DIR } from './efectos.mjs';
 import { prepareIr } from './ir.mjs';
 
@@ -26,6 +26,13 @@ export function buildFirmware(phf, { effects = [], cabs = [], replace = [], effe
   const ia = armSection(l6.secs); if (ia < 0) throw new Error('firmware without ARM image');
   const arm0 = l6.secs[ia].data;
   const codes = fx.map(e => ({ org: e.org, code: e.code })), entries = fx.flatMap(e => e.entries);
+  // dos paquetes no pueden compartir memoria de programa ni plantillas del motor
+  for (let i = 0; i < fx.length; i++) for (let j = i + 1; j < fx.length; j++) {
+    const a = fx[i], b = fx[j], na = a.code.length / 6, nb = b.code.length / 6;
+    if (a.org < b.org + nb && b.org < a.org + na) throw new Error(`effects "${a.id}" and "${b.id}" use the same DSP program memory`);
+    const ta = new Set(a.entries.map(t => t.addr));
+    if (b.entries.some(t => ta.has(t.addr))) throw new Error(`effects "${a.id}" and "${b.id}" use the same engine template`);
+  }
   const extra = extraBlocks(codes, entries), v = verify(arm0, extra, codes, entries);
   const { arm, org } = patchArm(arm0, extra);
   if (!streamBody(arm).equals(streamBody(arm0))) throw new Error('Line 6 DSP program must not change');
@@ -49,9 +56,11 @@ export function buildFirmware(phf, { effects = [], cabs = [], replace = [], effe
         const got = td.addIrCabs(cabs.map(c => ({ name: c.name, irs: prep(c.irs), id: c.id })), ir); ids.cabs.push(...got.map((id, k) => ({ id, name: cabs[k].name }))); changed = true;
         report.push(`IR cabs: ${got.map((id, k) => `${cabs[k].name} (0x${id.toString(16)})`).join(', ')}`);
       }
-    } else if (e.man.tipo === 'fx' && e.man.modelo_l6td) {
-      const id = td.addFx(e.man.modelo_l6td, e.model); ids.effects.push({ id, name: e.man.modelo_l6td.nombre }); changed = true;
-      report.push(`effect model: ${e.man.modelo_l6td.nombre} (0x${id.toString(16)})`);
+    } else if (e.man.tipo === 'fx') {
+      for (const m of fxModels(e.man)) {
+        const id = td.addFx(m, e.model); ids.effects.push({ id, name: m.nombre, donor: num(m.donante), effect: e.id }); changed = true;
+        report.push(`effect model: ${m.nombre} (0x${id.toString(16)})`);
+      }
     }
   }
   if ((cabs.length || replace.length) && !fx.some(e => e.man.tipo === 'cab-ir')) throw new Error('IR cabs need the convolution effect (conv_ir)');

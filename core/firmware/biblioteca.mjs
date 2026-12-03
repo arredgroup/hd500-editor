@@ -10,10 +10,10 @@ import { join } from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { readPhf, readL6ia, l6tdSection, armSection } from './contenedor.mjs';
 import { customVersion } from './arm.mjs';
-import { L6TD, PAID_CABS } from './l6td.mjs';
+import { L6TD, PAID_CABS, num } from './l6td.mjs';
 import { buildFirmware } from './construir.mjs';
 import { irFromWav, micVariantsFromWav, MICS } from './ir.mjs';
-import { listEffects } from './efectos.mjs';
+import { listEffects, loadEffect, EFFECTS_DIR } from './efectos.mjs';
 
 const FIRST_NEW_ID = 0x01070017, MAX_NEW_ID = 0x0107FFFF;
 export const MAX_FLASH_L6TD = 0x180000;
@@ -103,7 +103,13 @@ export class IrLibrary {
   setEffects(ids) {
     const known = new Set(listEffects().map(e => e.id));
     if (!Array.isArray(ids) || ids.some(i => !known.has(i))) throw new Error('unknown effect');
-    this.data.effects = [...new Set(['conv_ir', ...ids])]; this.save();
+    const next = [...new Set(['conv_ir', ...ids])], fx = next.map(i => loadEffect(join(EFFECTS_DIR, i)));
+    for (let i = 0; i < fx.length; i++) for (let j = i + 1; j < fx.length; j++) {
+      const a = fx[i], b = fx[j], ta = new Set(a.entries.map(t => t.addr));
+      if ((a.org < b.org + b.code.length / 6 && b.org < a.org + a.code.length / 6) || b.entries.some(t => ta.has(t.addr)))
+        throw new Error(`"${a.man.nombre}" and "${b.man.nombre}" can't be in the same firmware (they share DSP memory)`);
+    }
+    this.data.effects = next; this.save();
   }
 
   /** IR (8, una por micrófono) de un cab de la biblioteca. */
@@ -136,6 +142,11 @@ export class IrLibrary {
   /** Modelos que el editor debe mostrar: nombres de los reemplazados y cabs nuevos. */
   catalogOverlay() {
     return this.data.cabs.map(c => ({ id: c.id, name: c.name, mode: c.mode }));
+  }
+  /** Efectos nuevos que el editor debe mostrar (los modelos de los paquetes elegidos). */
+  fxOverlay() {
+    const sel = new Set(this.data.effects);
+    return listEffects().filter(e => sel.has(e.id)).flatMap(e => e.models.map(m => ({ id: num(m.id), name: m.name, donor: num(m.donor), description: e.description })));
   }
 }
 

@@ -123,10 +123,15 @@ def receta_ir(h, ir):
     for k in range(ir['coeficientes']): w += [clave | k, f32(h[k])]
     return w
 
-def receta_fx(modelo_dsp, controles):
-    """Modelo + una curva por control: clave 0x40000000|(sub<<10|param) = control<<16, y 9 puntos
-    0x50000000 + k*0x400000 | (sub<<10|param) = valor del parámetro con el control en k/8."""
+def receta_fx(modelo_dsp, controles, fijos=None):
+    """Modelo + parámetros fijos (0x20000000|(sub<<10|param) = valor) + una curva por control: clave
+    0x40000000|(sub<<10|param) = control<<16, y 9 puntos 0x50000000 + k*0x400000 | (sub<<10|param) = valor del
+    parámetro con el control en k/8."""
     w = [0x10000000, modelo_dsp]
+    for k, v in (fijos or {}).items():
+        sub, param = (int(x) for x in str(k).split(':')) if ':' in str(k) else (1, int(k))
+        assert 0 <= param < 1024 and 0 <= sub < 16
+        w += [0x20000000 | (sub << 10) | param, f32(float(v))]
     for c in controles:
         sp = (c.get('subbloque', 1) << 10) | c['param']
         assert len(c['puntos']) == 9
@@ -197,7 +202,7 @@ class L6TD:
         struct.pack_into('<I', desc, 0, mid)
         desc[0x30:0x50] = mod['nombre'].encode('latin1', 'replace')[:31].ljust(32, b'\0')
         self.alinear(); dpos = len(self.d); self.d += desc
-        self.alinear(); rpos = len(self.d); self.d += dms6(receta_fx(modelo_dsp, mod['controles']))
+        self.alinear(); rpos = len(self.d); self.d += dms6(receta_fx(modelo_dsp, mod['controles'], mod.get('fijos')))
         self.anadir(p, [[mid, 0, dpos, rpos]])
         return mid
 
@@ -284,10 +289,11 @@ def construir(phf_in, carpetas=(), cabs=(), identidad=False, mic_origen=None):
                 lista = [(nom, prep(irs)) for nom, irs in cabs]
                 ids = td.anadir_cabs_ir(lista, ir)
                 cambios.append('cabs IR ' + ', '.join(f'{n} ({i:#x})' for (n, _), i in zip(cabs, ids)))
-            elif m['tipo'] == 'fx' and 'modelo_l6td' in m:
+            elif m['tipo'] == 'fx':
                 modelo = next(num(p['id']) for p in m['plantillas'] if p['tipo'] == 'modelo')
-                mid = td.anadir_fx(m['modelo_l6td'], modelo)
-                cambios.append(f'efecto {m["modelo_l6td"]["nombre"]} ({mid:#x})')
+                for ml in m.get('modelos_l6td') or ([m['modelo_l6td']] if 'modelo_l6td' in m else []):
+                    mid = td.anadir_fx(ml, modelo)
+                    cambios.append(f'efecto {ml["nombre"]} ({mid:#x})')
         if cambios:
             secs[i_td]['data'] = bytearray(td.bytes())
             rep.append(f'L6TD: {len(td.d):#x} bytes; ' + '; '.join(cambios))

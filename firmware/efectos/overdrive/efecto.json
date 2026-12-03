@@ -1,0 +1,268 @@
+{
+  "id": "overdrive",
+  "nombre": "Overdrives (Centavo, Obsesivo)",
+  "version": 1,
+  "tipo": "fx",
+  "fuente": "overdrive.asm",
+  "descripcion": "Motor de overdrive con recorte suave antialiasing. Dos modelos: Centavo (inspirado en un Klon Centaur: mezcla limpia, transparente) y Obsesivo (inspirado en un Fulltone OCD: más ganancia, recorte asimétrico).",
+  "plantillas": [
+    {
+      "tipo": "modelo",
+      "id": "0x811",
+      "entrada": [
+        "0x90671",
+        "@od_modelo",
+        "0x9075B",
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "tipo": "subbloque",
+      "id": "0x10D",
+      "entrada": [
+        "@od_param",
+        "@od_inic",
+        "@od_proceso",
+        48,
+        0,
+        9
+      ]
+    }
+  ],
+  "modelos_l6td": [
+    {
+      "id": "0x020500F0",
+      "nombre": "Centavo",
+      "donante": "0x0205000E",
+      "nota_donante": "Ficha de Screamer: el pedal muestra Drive, Bass, Tone, Treble y Output.",
+      "controles": [
+        {
+          "control": 1,
+          "nombre": "Drive -> ganancia",
+          "param": 2,
+          "puntos": [
+            1.0,
+            1.630689,
+            2.659148,
+            4.336244,
+            7.071068,
+            11.530715,
+            18.803015,
+            30.661878,
+            50.0
+          ]
+        },
+        {
+          "control": 1,
+          "nombre": "Drive -> limpia",
+          "param": 6,
+          "puntos": [
+            0.8,
+            0.71875,
+            0.6375,
+            0.55625,
+            0.475,
+            0.39375,
+            0.3125,
+            0.23125,
+            0.15
+          ]
+        },
+        {
+          "control": 1,
+          "nombre": "Drive -> saturada",
+          "param": 7,
+          "puntos": [
+            0.6,
+            0.65,
+            0.7,
+            0.75,
+            0.8,
+            0.85,
+            0.9,
+            0.95,
+            1.0
+          ]
+        },
+        {
+          "control": 2,
+          "nombre": "Bass",
+          "param": 1,
+          "puntos": [
+            0.948987,
+            0.961496,
+            0.970985,
+            0.978162,
+            0.983579,
+            0.98766,
+            0.990732,
+            0.993042,
+            0.994778
+          ]
+        },
+        {
+          "control": 3,
+          "nombre": "Tone",
+          "param": 5,
+          "puntos": [
+            0.178275,
+            0.2248,
+            0.281234,
+            0.348346,
+            0.426135,
+            0.513352,
+            0.607022,
+            0.702175,
+            0.79212
+          ]
+        },
+        {
+          "control": 4,
+          "nombre": "Treble",
+          "param": 4,
+          "puntos": [
+            0.3,
+            0.575,
+            0.85,
+            1.125,
+            1.4,
+            1.675,
+            1.95,
+            2.225,
+            2.5
+          ]
+        },
+        {
+          "control": 5,
+          "nombre": "Output",
+          "param": 8,
+          "puntos": [
+            0.0,
+            0.03125,
+            0.125,
+            0.28125,
+            0.5,
+            0.78125,
+            1.125,
+            1.53125,
+            2.0
+          ]
+        }
+      ],
+      "fijos": {
+        "3": 0.0,
+        "9": 1.5
+      }
+    },
+    {
+      "id": "0x020500F1",
+      "nombre": "Obsesivo",
+      "donante": "0x0205000E",
+      "nota_donante": "Ficha de Screamer: el pedal muestra Drive, Bass, Tone, Treble y Output.",
+      "controles": [
+        {
+          "control": 1,
+          "nombre": "Drive -> ganancia",
+          "param": 2,
+          "puntos": [
+            2.0,
+            3.556559,
+            6.324555,
+            11.246827,
+            20.0,
+            35.565588,
+            63.245553,
+            112.468265,
+            200.0
+          ]
+        },
+        {
+          "control": 2,
+          "nombre": "Bass",
+          "param": 1,
+          "puntos": [
+            0.961491,
+            0.970981,
+            0.978159,
+            0.983576,
+            0.987659,
+            0.990731,
+            0.993041,
+            0.994777,
+            0.996081
+          ]
+        },
+        {
+          "control": 3,
+          "nombre": "Tone",
+          "param": 5,
+          "puntos": [
+            0.099423,
+            0.130334,
+            0.16991,
+            0.219897,
+            0.281905,
+            0.356993,
+            0.445053,
+            0.544011,
+            0.64908
+          ]
+        },
+        {
+          "control": 4,
+          "nombre": "Treble",
+          "param": 4,
+          "puntos": [
+            0.5,
+            0.6875,
+            0.875,
+            1.0625,
+            1.25,
+            1.4375,
+            1.625,
+            1.8125,
+            2.0
+          ]
+        },
+        {
+          "control": 5,
+          "nombre": "Output",
+          "param": 8,
+          "puntos": [
+            0.0,
+            0.023438,
+            0.09375,
+            0.210938,
+            0.375,
+            0.585938,
+            0.84375,
+            1.148438,
+            1.5
+          ]
+        }
+      ],
+      "fijos": {
+        "3": 0.25,
+        "6": 0.0,
+        "7": 1.0,
+        "9": 1.5
+      }
+    }
+  ],
+  "codigo": {
+    "archivo": "overdrive.bin",
+    "org": "0x93EA0",
+    "instrucciones": 143,
+    "sha256": "07a89bea3cc119191574dfeeda851291485c70a1f09547fb49a79b3bd4fdf82e"
+  },
+  "simbolos": {
+    "od_proceso": "0x93EA0",
+    "od_tono": "0x93EE3",
+    "od_fin": "0x93EFE",
+    "od_param": "0x93F08",
+    "od_inic": "0x93F0B",
+    "od_modelo": "0x93F24"
+  }
+}

@@ -94,7 +94,7 @@ def main():
     fin = max([num(m['codigo']['org']) + m['codigo']['instrucciones'] for m in mans if 'codigo' in m] + [0x93E00])
     org = (fin + 0xF) & ~0xF
     mod = next(i for i in MODELOS_LIBRES if i not in usados); sub = next(i for i in SUBS_LIBRES if i not in usados)
-    ids_l6td = {num(m['modelo_l6td']['id']) for m in mans if 'modelo_l6td' in m}
+    ids_l6td = {num(x['id']) for m in mans for x in (m.get('modelos_l6td') or ([m['modelo_l6td']] if 'modelo_l6td' in m else []))}
     l6 = next(i for i in range(0x020300F0, 0x02030100) if i not in ids_l6td)
     os.makedirs(dest)
     p = a.id[:12]

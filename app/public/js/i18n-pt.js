@@ -600,4 +600,6 @@ export const PT = {
  "Paid (locked)": "Pago (bloqueado)",
  "Amp": "Amp",
  "Experimental: tested on a POD HD Desktop. Keep the official .phf to go back.": "Experimental: testado numa POD HD Desktop. Guarde o .phf oficial para voltar.",
+ "Custom firmware": "Firmware próprio",
+ "Custom firmware — sync the pedal to install it": "Firmware próprio — sincronize o pedal para instalá-lo"
 };

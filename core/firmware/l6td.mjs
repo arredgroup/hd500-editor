@@ -18,8 +18,14 @@ export function irRecipe(h, ir) {
 
 /** Receta de un efecto: modelo + por cada control una curva de 9 puntos que lleva el control (0..1) al
  *  parámetro: clave 0x40000000|(sub<<10|param) = control<<16; puntos 0x50000000 + k*0x400000 | (sub<<10|param). */
-export function fxRecipe(model, controls) {
+export function fxRecipe(model, controls, fixed = {}) {
   const w = [0x10000000, model];
+  // parámetros fijos del modelo: clave 0x20000000|(sub<<10|param) = valor (formato de las recetas de Line 6)
+  for (const [k, v] of Object.entries(fixed)) {
+    const [sub, param] = String(k).includes(':') ? String(k).split(':').map(Number) : [1, Number(k)];
+    if (!(param >= 0 && param < 1024 && sub >= 0 && sub < 16)) throw new Error(`bad fixed parameter "${k}"`);
+    w.push((0x20000000 | (sub << 10) | param) >>> 0, f32(Number(v)));
+  }
   for (const c of controls) {
     const sp = ((c.subbloque ?? 1) << 10) | c.param;
     if (c.puntos.length !== 9) throw new Error('each control curve needs 9 points');
@@ -28,6 +34,9 @@ export function fxRecipe(model, controls) {
   }
   return w;
 }
+
+/** Modelos L6TD de un paquete de efecto: "modelos_l6td" (varios modelos sobre el mismo motor) o "modelo_l6td". */
+export function fxModels(man) { return man.modelos_l6td ?? (man.modelo_l6td ? [man.modelo_l6td] : []); }
 
 export class L6TD {
   constructor(data) { this.d = Buffer.from(data); if (this.W(0) !== 0x4C365444) throw new Error('not an L6TD table'); }
@@ -114,7 +123,7 @@ export class L6TD {
     const desc = Buffer.from(this.d.subarray(don[2], don[2] + size));
     desc.writeUInt32LE(id, 0); desc.fill(0, 0x30, 0x50); Buffer.from(String(mod.nombre), 'latin1').copy(desc, 0x30, 0, 31);
     const dpos = this.align(); this.append(desc);
-    const rpos = this.align(); this.append(dms6(fxRecipe(model, mod.controles)));
+    const rpos = this.align(); this.append(dms6(fxRecipe(model, mod.controles, mod.fijos || {})));
     this.addToIndex(p, [[id, 0, dpos, rpos]]);
     return id;
   }

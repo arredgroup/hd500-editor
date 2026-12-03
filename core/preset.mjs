@@ -35,6 +35,22 @@ export function applyIrLibrary(list, state = 'installed') {
 }
 const NO_CAB_TYPE = 0x0007ffff;
 
+/** Firmware propio: efectos nuevos (Centavo, Obsesivo...) en el selector de pedales. Cada uno copia la ficha del
+ *  modelo de Line 6 que usa como donante (grupo y perillas: el pedal muestra esas mismas perillas).
+ *  list: [{ id, name, donor, description }]; state: 'installed' | 'pending'. Se puede llamar varias veces. */
+export function applyFirmwareFx(list, state = 'installed') {
+  for (let i = catalog.pedals.length - 1; i >= 0; i--) {
+    const e = catalog.pedals[i];
+    if (e.fwNew) { catalog.pedals.splice(i, 1); byType.delete(e.type); }
+  }
+  for (const r of list) {
+    const d = byType.get(r.donor); if (!d || byType.has(r.id)) continue;
+    const e = { type: r.id, name: r.name, group: d.group, params: d.params, fw: state, fwNew: true, original: true,
+      details: { maker: null, unit: null, kind: d.details?.kind ?? null, notes: r.description || '', facts: [], original: true } };
+    catalog.pedals.push(e); byType.set(r.id, e);
+  }
+}
+
 export const ITEM_ORDER = [0, 2, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11]; // ordem em que os itens aparecem no corpo
 export const ITEM_BASE = 0x28, ITEM_SIZE = 256, PARAM_BASE = 16, PARAM_SIZE = 20, MAX_PARAMS = 12;
 export const itemKind = id => (id === 0 || id === 2 ? 'amp' : id === 1 || id === 3 ? 'cab' : 'fx');

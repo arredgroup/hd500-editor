@@ -16,7 +16,7 @@ let fwJob = null, irLib = null;   // instalación en curso: { state, done, total
 import { DemoPod } from './demo-device.mjs';
 const DEMO = !!process.env.HD500_DEMO; // pedal simulado, sem hardware
 import { sanitize } from './limits.mjs';
-import { Preset, catalog, applyIrLibrary, chainOf, FS_NAMES, CTL_NAMES, INPUT1, INPUT2, INZ, LANES } from '../core/preset.mjs';
+import { Preset, catalog, applyIrLibrary, applyFirmwareFx, chainOf, FS_NAMES, CTL_NAMES, INPUT1, INPUT2, INZ, LANES } from '../core/preset.mjs';
 import * as Lib from '../core/library.mjs';
 import * as Drv from '../core/driver.mjs';
 import { EditQueue, GestureHistory, FAST_EDITS } from './edit-flow.mjs';
@@ -327,7 +327,7 @@ const routes = {
   'POST /api/irlib/official': async ({ phf }) => { const r = lib().setOfficial(Buffer.from(String(phf), 'base64')); syncCatalog(); return r; },
   'POST /api/irlib/cab': async body => { const e = lib().setCab(body); syncCatalog(); return { key: e.key, id: e.id }; },
   'POST /api/irlib/remove': async ({ key }) => { lib().remove(key); syncCatalog(); return { ok: true }; },
-  'POST /api/irlib/effects': async ({ effects }) => { lib().setEffects(effects); return { ok: true }; },
+  'POST /api/irlib/effects': async ({ effects }) => { lib().setEffects(effects); syncCatalog(); return { ok: true }; },
   // escuchar un cab de la biblioteca sin instalar (necesita el firmware propio y un cab IR sonando en ese camino)
   'POST /api/irlib/audition': async ({ key, mic = 0, path = 'A' }) => {
     const c = lib().data.cabs.find(x => x.key === key); if (!c) throw new Error('unknown cab');
@@ -412,7 +412,7 @@ const server = createServer(handleRequest);
 
 // --- firmware propio: instalación en segundo plano y biblioteca de IR -----------------------------------------------
 function lib() { return irLib ??= new IrLibrary(join(DATA_DIR, 'firmware')); }
-function syncCatalog() { try { const l = lib(); applyIrLibrary(l.catalogOverlay(), l.pending() ? 'pending' : 'installed'); } catch {} }
+function syncCatalog() { try { const l = lib(), st = l.pending() ? 'pending' : 'installed'; applyIrLibrary(l.catalogOverlay(), st); applyFirmwareFx(l.fxOverlay(), st); } catch {} }
 async function startInstall(data) {
   installRegions(data);                                     // valida el formato antes de tocar nada
   if (DEMO) { fwJob = { state: 'done', done: 1, total: 1, demo: true }; return fwJob; }

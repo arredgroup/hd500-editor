@@ -33,7 +33,7 @@ export function pickModel(item, state = {}) {
           h('button', { class: `model-choice ${item.kind} ${GROUP_CLASS(m.group)} ${m.type===item.type?'cur':''}`,
             onClick: () => { if(microphones) return showModelInfo(model, {onBack: back}); close(); api('edit',{op:'model',item:item.id,type:m.type}).then(()=>autoController(item.id,m.group)).catch(fail); } },
             microphones ? micEl(m.name) : gearEl({ ...model, paramCount: m.params?.length }),
-            h('span',{class:'model-text'},m.name,m.basedOn?h('small',{class:'based-on'},tr(`Based on ${m.basedOn}`)):null)),
+            h('span',{class:'model-text'},m.name,m.basedOn?h('small',{class:'based-on'},tr(`Based on ${m.basedOn}`)):null,m.fw?h('small',{class:'based-on'},tr(m.fw==='pending'?'Custom firmware — sync the pedal to install it':'Custom firmware')):null)),
           infoButton(model, { onBack: back }));
       })
     ]));
