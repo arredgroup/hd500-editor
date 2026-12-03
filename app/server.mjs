@@ -8,6 +8,9 @@ import { buildFirmware } from '../core/firmware/construir.mjs';
 import { listEffects } from '../core/firmware/efectos.mjs';
 import { irFromWav, micVariantsFromWav, MICS } from '../core/firmware/ir.mjs';
 import { irWords, passthroughFrames, CAB_SLOT } from '../core/firmware/vivo.mjs';
+import { installFirmware, installRegions } from '../core/firmware/instalar.mjs';
+import { PID_DESKTOP } from '../core/transport.mjs';
+let fwJob = null;   // instalación en curso: { state, done, total, error, startedAt }
 import { DemoPod } from './demo-device.mjs';
 const DEMO = !!process.env.HD500_DEMO; // pedal simulado, sem hardware
 import { sanitize } from './limits.mjs';
@@ -307,6 +310,27 @@ const routes = {
     else { await prepareDevice(); const dev = await openDevice(); try { for (const f of frames) { await dev.send(f); await wait(20); } } finally { await dev.close(); } }
     return { ok: true, frames: frames.length };
   },
+  // Instalar en el pedal con su propio modo actualización (sólo POD HD Desktop). Corre en segundo plano:
+  // el progreso se consulta con GET /api/firmware/install.
+  'POST /api/firmware/install': async ({ phf, confirm }) => {
+    if (confirm !== 'INSTALL') throw new Error('confirmation required');
+    if (fwJob?.state === 'running') throw new Error('an installation is already running');
+    if (typeof phf !== 'string' || !phf) throw new Error('missing firmware file (.phf)');
+    const data = Buffer.from(phf, 'base64');
+    installRegions(data);                                   // valida el formato antes de tocar nada
+    if (DEMO) { fwJob = { state: 'done', done: 1, total: 1, demo: true }; return fwJob; }
+    if (pod) await drop();                                  // libera el USB del editor
+    await prepareDevice();
+    const dev = await openDevice();
+    if (dev.productId != null && dev.productId !== PID_DESKTOP) { await dev.close(); throw new Error('installing is only supported on the POD HD Desktop'); }
+    fwJob = { state: 'running', done: 0, total: 1, startedAt: Date.now() };
+    installFirmware(dev, data, p => Object.assign(fwJob, p))
+      .then(() => Object.assign(fwJob, { state: 'done', done: fwJob.total }))
+      .catch(e => Object.assign(fwJob, { state: 'error', error: e.message }))
+      .finally(() => dev.close().catch(() => {}));
+    return fwJob;
+  },
+  'GET /api/firmware/install': async () => fwJob ?? { state: 'idle' },
   'GET /api/globals': async () => pod.globals(),
   // read-only probe of a wider id range (finding where the pedal keeps settings we have not located yet)
   'POST /api/globals/probe': async ({ from = 0, to = 0x3f }) => pod.globals(Array.from({ length: Math.max(0, Math.min(to, 0xff) - from + 1) }, (_, i) => from + i)),
@@ -336,6 +360,7 @@ export async function handleRequest(req, res) {
       if (editing && body.gesture != null && !['start', 'move', 'end'].includes(body.gesture)) throw new Error('invalid gesture');
       const run = async () => {
         const needsPod = !/catalog|reconnect|disconnect|backups\/detailed|backups$|diagnose|api\/ai$|api\/mcp$|driver\/install$|state$|api\/firmware\//.test(key);
+        if (needsPod && fwJob?.state === 'running') throw new Error('installing firmware: wait until it finishes');
         if (needsPod) await connect();
         if (editing) sanitize(body, preset); // revalida contra o preset atual: uma troca de modelo/preset pode ter rodado antes desta edição
         try { return await routes[key](body); }
@@ -373,6 +398,7 @@ let watching = null, connecting = false;
 function watch() {
   watching = setInterval(async () => {
     try {
+      if (fwJob?.state === 'running') return;               // instalando firmware: el USB es del instalador
       const here = DEMO || deviceVisible();
       if (pod && (!here || pod.failed)) { await queue.enqueue(async () => { await drop(); emit('state', view()); }); }
       else if (!pod && here && clients.size && !connecting) { connecting = true; try { await queue.enqueue(async () => { await connect(); emit('state', view()); }); } catch {} connecting = false; }

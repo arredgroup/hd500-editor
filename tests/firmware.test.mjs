@@ -16,6 +16,7 @@ import { irWords, passthroughFrames, MAX_WORDS } from '../core/firmware/vivo.mjs
 import { listEffects, loadEffect, EFFECTS_DIR } from '../core/firmware/efectos.mjs';
 import { buildFirmware } from '../core/firmware/construir.mjs';
 import { readPhf, readL6ia } from '../core/firmware/contenedor.mjs';
+import { installMessages, checkReply, stopEngine, enterUpdate, toFrame } from '../core/firmware/instalar.mjs';
 
 const u32 = ws => { const b = Buffer.alloc(4 * ws.length); ws.forEach((w, i) => b.writeUInt32LE(w >>> 0, 4 * i)); return b; };
 
@@ -94,7 +95,32 @@ test('mic variants: 8 IRs from one, source mic kept as is, others recoloured by 
   assert.deepEqual([...micVariants(x, 384, 4)[4]], [...prepareIr(x, 384)]);
 });
 
+test('installer: message framing and reply checks', () => {
+  assert.deepEqual(stopEngine(), [0x41020003, 0x00010003, 0xFF010000, 0x57E6C6B6]);
+  assert.deepEqual(enterUpdate(), [0x41030002, 0x801, 2]);
+  const ok = toFrame([0x01030002, 0x840, 0]), bad = toFrame([0x01030003, 0x840, 0xfffffffd, 0]);
+  assert.equal(checkReply('data', ok).ok, true); assert.equal(checkReply('data', bad).ok, false);
+  assert.equal(checkReply('begin', toFrame([0x0103000b, 0x840, 0x20, 4, 1, 0x2710, 2, 0x1388, 3, 0x1388, 4, 1])).ok, true);
+  assert.equal(checkReply('begin', toFrame([0x01030002, 0x840, 0xffffffff])).ok, false);
+  assert.equal(checkReply('data', toFrame([0x400a0002, 0x01000801, 0])), null);       // mensaje de otro servicio
+});
+
 const PHF = process.env.HD_PHF;
+test('installer: messages for a firmware file', { skip: !PHF || !existsSync(PHF) ? 'set HD_PHF to your official firm.phf' : false }, () => {
+  const msgs = installMessages(readFileSync(PHF));
+  const { secs } = readL6ia(readPhf(readFileSync(PHF)).image);
+  for (const m of msgs) assert.equal(m.words[0] & 0xFFFF, m.words.length - 1);
+  for (const [region, sec] of [[0, 0], [13, 14]]) {
+    const data = msgs.filter(m => m.kind === 'data' && m.region === region);
+    assert.deepEqual(data.map(m => m.seq), data.map((_, i) => i));
+    const words = data.flatMap(m => m.words.slice(7));
+    assert.ok(toFrame(words).equals(secs[sec].data));
+    const begin = msgs.find(m => m.kind === 'begin' && m.region === region).words;
+    assert.equal(begin[5], secs[sec].data.length / 4); assert.equal(begin[6], secs[sec].h[4]); assert.equal(begin[7], secs[sec].h[5]);
+  }
+  assert.deepEqual(msgs.slice(0, 3).map(m => m.kind), ['identify', 'stop', 'enter']);
+});
+
 test('build a custom firmware from the official .phf', { skip: !PHF || !existsSync(PHF) ? 'set HD_PHF to your official firm.phf' : false }, () => {
   const official = readFileSync(PHF);
   const ir = Float32Array.from({ length: 384 }, (_, k) => Math.exp(-k / 40) * (k % 2 ? -1 : 1));

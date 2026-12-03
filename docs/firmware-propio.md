@@ -50,14 +50,25 @@ python3 firmware/herramientas/fwbuild.py firm.phf mio.phf \
 
 ## Instalar y volver atrás
 
-1. Guarda una copia del `.phf` oficial.
-2. Instala el `.phf` generado con el actualizador de Line 6 ("flash from file"), igual que una actualización normal.
-3. Los cabs IR aparecen en la lista de cabs del pedal (y en el editor oficial como modelos desconocidos); los efectos
-   nuevos, en la categoría del modelo "donante" (el Decimador junto a los moduladores).
+Line 6 Monkey (el instalador oficial) es una app de 32 bits que no funciona en ningún macOS actual. Por eso el editor
+trae **su propio instalador**, que usa el modo actualización que ya lleva el firmware del pedal (el mismo que usa
+Monkey a través del driver de Line 6). Sólo para la POD HD Desktop (USB `0e41:4156`).
 
-Para volver: instala el `.phf` oficial del mismo modo. Si el firmware nuevo no arrancara, el cargador de arranque
-del pedal usa la **copia 2** del programa ARM (que no se toca) cuando la suma de la copia 1 es incorrecta; como
-último recurso, el ARM se puede reprogramar por JTAG.
+1. Guarda una copia del `.phf` oficial.
+2. En el panel, tras **Build firmware**, pulsa **Install on the pedal…** (o **Install .phf on the pedal…** para un
+   archivo ya generado), marca la confirmación y espera unos minutos sin desconectar el pedal.
+3. Al terminar, apaga y enciende el pedal (igual que con Monkey).
+
+Para volver: instala del mismo modo el `.phf` oficial.
+
+Qué escribe: **sólo** el programa principal (copia ARM 1) y la tabla de modelos (L6TD). No toca la copia ARM 2 de
+respaldo, ni la tabla L6TH, ni tus presets. Como en una actualización oficial, el pedal borra al entrar en el modo
+actualización una zona de datos temporales (`0xA0000–0xB9FFF`) y registra las sumas nuevas en su tabla de regiones.
+
+Si se corta mientras escribe el programa principal, el cargador de arranque ve la copia 1 incompleta y arranca la
+copia 2 (que no se toca): se puede reintentar. Si se corta escribiendo la tabla de modelos, el pedal detecta al
+arrancar que su suma no coincide con la registrada (comportamiento de Line 6, no probado aquí). En el peor caso, el
+ARM se puede reprogramar por JTAG.
 
 ## Cómo funciona (resumen técnico)
 
@@ -107,13 +118,18 @@ amplificadores pueden tener IR a la vez.
 | Cab de Line 6 sonando junto al cab IR | salida del cab de Line 6 idéntica bit a bit |
 | Constructor JS vs Python | misma imagen byte a byte (incluido el remuestreo de WAV) |
 | Comando 0x04 (casos límite: n = 0, n > 1100, envío aún no listo) | correcto; pila equilibrada |
+| **Instalador** contra el código de actualización del propio pedal emulado (5717 mensajes) | flash final = `.phf` en las regiones 0 y 13; copia 2, L6TH y presets intactos; registro de regiones actualizado sin perder las demás; arranca la copia 1 |
+| Instalador cortado a mitad del programa principal | el cargador arranca la copia 2 (respaldo) |
+| Paquete con suma incorrecta | el pedal lo rechaza (estado `0xfffffffd`) y el instalador se detiene |
+| Ida y vuelta: instalar el propio y luego el oficial | flash idéntica a la original salvo la zona temporal y el registro de regiones |
 
 ## Riesgos y límites conocidos
 
 - **No probado en el pedal real.** El simulador cuenta instrucciones, no ciclos; los accesos SIMD a direcciones
   impares y la temporización reales podrían diferir.
-- El actualizador de Line 6 podría rechazar secciones más grandes que las oficiales (la copia ARM crece ~2 KB; L6TD
-  ~25 KB por cab IR). Se comprueba al instalar.
+- El instalador se reconstruyó del código del pedal y se probó **en emulación**: el formato exacto de los paquetes USB
+  y los tiempos reales (borrado de 1,5 MB de L6TD: decenas de segundos) no se han probado en el pedal. El primer
+  intento conviene hacerlo reinstalando el `.phf` **oficial**.
 - La pantalla del pedal muestra los nombres de perilla del modelo donante, no los del efecto.
 - Las ids de plantilla libres y las direcciones dependen de la versión de firmware: el constructor verifica que todo
   esté libre en **tu** `.phf` y se niega si algo no cuadra (también si el `.phf` ya era propio).

@@ -76,3 +76,4 @@ conflictos de bloque (dos accesos al mismo bloque en una instrucción cuestan un
 | `probar_paso.py` | prueba del comando USB 0x04 en el ARM emulado |
 | `sharc_ldr.py` | lista los bloques del programa DSP de una copia ARM |
 | `pruebas/e2e.py` | bootloader + ARM + DSP emulados con tu `.phf` y tu volcado de flash |
+| `pruebas/emular_instalacion.py` | el instalador del editor contra el modo actualización del propio pedal emulado (flash NOR incluida) |

@@ -79,6 +79,18 @@ function daemonEndpoints(sock) {
   return { inEp, outEp, itf: { release: (_, cb) => cb && cb() }, dev: { reset: cb => { sock.end(); cb && cb(); }, close() { sock.destroy(); } } };
 }
 
+// POD HD Desktop (experimental): la interfaz de control es la que tiene un par de endpoints bulk/interrupt IN y OUT
+// (en el HD500 es la interfaz 1 con 0x81/0x01). HD_ITF / HD_EP_IN / HD_EP_OUT permiten forzarlos.
+function desktopInterface(dev) {
+  if (process.env.HD_ITF) return dev.interface(Number(process.env.HD_ITF));
+  const ok = i => i.endpoints.some(e => e.direction === 'in' && e.transferType !== 1) && i.endpoints.some(e => e.direction === 'out' && e.transferType !== 1);
+  const itf = dev.interfaces.find(i => i.descriptor.bInterfaceClass === 0xff && ok(i)) ?? dev.interfaces.find(ok);
+  if (!itf) throw new Error('POD HD Desktop: control interface not found (set HD_ITF)');
+  return itf;
+}
+const epIn = itf => (process.env.HD_EP_IN ? itf.endpoint(Number(process.env.HD_EP_IN)) : itf.endpoint(0x81) ?? itf.endpoints.find(e => e.direction === 'in' && e.transferType !== 1));
+const epOut = itf => (process.env.HD_EP_OUT ? itf.endpoint(Number(process.env.HD_EP_OUT)) : itf.endpoint(0x01) ?? itf.endpoints.find(e => e.direction === 'out' && e.transferType !== 1));
+
 export async function openDevice() {
   const viaDaemon = daemonSock ? daemonEndpoints(daemonSock) : null; daemonSock = null;
   const dev = viaDaemon ? viaDaemon.dev : findPod();
@@ -86,18 +98,20 @@ export async function openDevice() {
   let itf;
   if (!viaDaemon) try {
     dev.open();
-    itf = dev.interface(1);
+    itf = dev.deviceDescriptor?.idProduct === PID_DESKTOP ? desktopInterface(dev) : dev.interface(1);
     if (process.platform === 'linux' && itf.isKernelDriverActive()) itf.detachKernelDriver(); // o driver do kernel ocupa a interface de controle
     itf.claim();
   } catch (e) { try { dev.close(); } catch {} throw friendly(e); }
   if (viaDaemon) itf = viaDaemon.itf;
-  const inEp = viaDaemon ? viaDaemon.inEp : itf.endpoint(0x81), outEp = viaDaemon ? viaDaemon.outEp : itf.endpoint(0x01);
+  const inEp = viaDaemon ? viaDaemon.inEp : epIn(itf), outEp = viaDaemon ? viaDaemon.outEp : epOut(itf);
   // Windows: se o editor anterior morreu sem liberar o USB (fechado à força, travou), a 1ª transferência toma STALL.
   // Limpar o halt zera o estado dos endpoints; erro aqui não impede a conexão.
   if (!viaDaemon && process.platform === 'win32')
     for (const ep of [outEp, inEp]) await new Promise(res => { try { ep.clearHalt(() => res()); } catch { res(); } });
 
-  return createTransport({ inEp, outEp, itf, dev });
+  const t = createTransport({ inEp, outEp, itf, dev });
+  t.productId = viaDaemon ? null : dev.deviceDescriptor?.idProduct ?? null;
+  return t;
 }
 
 /** Ciclo de vida do transporte; endpoints injetáveis para testes sem hardware. */

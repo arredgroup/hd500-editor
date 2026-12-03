@@ -55,6 +55,10 @@ export async function openFirmware() {
 
     h('div', { class: 'ios-action' }, h('button', { type: 'button', disabled: !st.phf, onClick: build }, 'Build firmware')),
 
+    h('h3', { class: 'ios-header' }, 'Install a firmware file'),
+    h('p', { class: 'ios-footer' }, 'Install a .phf you built before, or the official one to go back.'),
+    h('div', { class: 'ios-action' }, h('button', { type: 'button', onClick: installFile }, 'Install .phf on the pedal…')),
+
     h('h3', { class: 'ios-header' }, 'Audition an IR (live)'),
     h('p', { class: 'ios-footer' }, 'With the custom firmware installed and an IR cab selected on the pedal, replaces its IR until the preset is reloaded.'),
     h('div', { class: 'ios-group' }, ['A', 'B'].map(p => h('div', { class: 'row' }, h('label', {}, `${tr('Amp')} ${p}`),
@@ -73,9 +77,45 @@ export async function openFirmware() {
         cabs: await Promise.all(st.cabs.map(async c => ({ name: c.name, variants: c.variants, sourceMic: c.sourceMic, irs: await Promise.all(c.files.map(b64)) }))),
       });
       download(st.phf.name.replace(/\.phf$/i, '') + '-custom.phf', b64ToBytes(r.data));
-      modal('Firmware ready', h('div', {}, h('p', {}, 'Saved. Install it with the Line 6 updater (Line 6 Monkey / Updater: "flash from file").'),
-        h('pre', { class: 'fw-report' }, r.report.join('\n'))));
+      const body = h('div', {}, h('p', {}, 'Saved a copy. You can install it now on the connected POD HD Desktop.'),
+        h('pre', { class: 'fw-report' }, r.report.join('\n')),
+        h('div', { class: 'ios-action' }, h('button', { type: 'button', onClick: () => install(r.data) }, 'Install on the pedal…')));
+      modal('Firmware ready', body);
     } catch (e) { fail(e); }
   }
   paint();
+}
+
+/** Instala un .phf (base64) con el modo actualización del propio pedal, tras una confirmación explícita. */
+export async function install(data) {
+  const ok = await new Promise(res => {
+    const box = h('div', {},
+      h('p', {}, 'This writes the firmware into the pedal (main program and model table only; your presets and the backup copy are not touched). It takes a few minutes.'),
+      h('ul', {}, h('li', {}, 'Do not unplug the pedal or close the app until it finishes.'),
+        h('li', {}, 'If it is interrupted while writing the main program, the pedal starts from its backup copy: power-cycle it and install again.'),
+        h('li', {}, 'Experimental: verified in emulation, not yet on real hardware. Keep the official .phf to go back.')),
+      h('label', {}, h('input', { type: 'checkbox', id: 'fw-ack' }), ' I understand the risks'),
+      h('div', { class: 'ios-action' }, h('button', { type: 'button', onClick: () => res(document.getElementById('fw-ack')?.checked) }, 'Install')));
+    modal('Install firmware on the pedal', box, { onClose: () => res(false) });
+  });
+  if (!ok) return;
+  const bar = h('progress', { max: 1, value: 0, style: { width: '100%' } }), txt = h('p', {}, 'Starting…');
+  modal('Installing firmware', h('div', {}, txt, bar));
+  try {
+    await api('firmware/install', { phf: typeof data === 'string' ? data : bytesToB64(data), confirm: 'INSTALL' });
+    for (;;) {
+      await new Promise(r => setTimeout(r, 700));
+      const j = await api('firmware/install');
+      bar.max = j.total || 1; bar.value = j.done || 0;
+      txt.textContent = `${tr('Writing')} ${j.region === 13 ? tr('model table') : tr('main program')}: ${Math.round(100 * (j.done || 0) / (j.total || 1))} %`;
+      if (j.state === 'done') { txt.textContent = tr('Done. Turn the pedal off and on again to start the new firmware.'); return; }
+      if (j.state === 'error') throw new Error(j.error);
+    }
+  } catch (e) { txt.textContent = String(e.message || e); fail(e); }
+}
+
+/** Instalar un .phf ya generado (o el oficial, para volver atrás). */
+export async function installFile() {
+  const [f] = await pick('.phf'); if (!f) return;
+  await install(await b64(f));
 }

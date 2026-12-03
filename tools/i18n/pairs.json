@@ -2194,5 +2194,73 @@
 [
 "Firmware próprio (HD Desktop)…",
 "Custom firmware (HD Desktop)…"
+],
+[
+"Instalar firmware no pedal",
+"Install firmware on the pedal"
+],
+[
+"Instalar no pedal…",
+"Install on the pedal…"
+],
+[
+"Instalar",
+"Install"
+],
+[
+"Eu entendo os riscos",
+" I understand the risks"
+],
+[
+"Instalando firmware",
+"Installing firmware"
+],
+[
+"Iniciando…",
+"Starting…"
+],
+[
+"Gravando",
+"Writing"
+],
+[
+"tabela de modelos",
+"model table"
+],
+[
+"programa principal",
+"main program"
+],
+[
+"Pronto. Desligue e ligue o pedal para iniciar o novo firmware.",
+"Done. Turn the pedal off and on again to start the new firmware."
+],
+[
+"Instalar um arquivo de firmware",
+"Install a firmware file"
+],
+[
+"Instale um .phf gerado antes, ou o oficial para voltar.",
+"Install a .phf you built before, or the official one to go back."
+],
+[
+"Instalar .phf no pedal…",
+"Install .phf on the pedal…"
+],
+[
+"Salvou uma cópia. Você pode instalá-la agora na POD HD Desktop conectada.",
+"Saved a copy. You can install it now on the connected POD HD Desktop."
+],
+[
+"Variantes de microfone",
+"Mic variants"
+],
+[
+"Gravada com",
+"Recorded with"
+],
+[
+" — uma IR vira 8, uma por microfone do pedal",
+" — one IR becomes 8, one per mic on the pedal"
 ]
 ]
