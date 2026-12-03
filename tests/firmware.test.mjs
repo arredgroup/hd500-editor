@@ -11,7 +11,7 @@ import { sums, swap32 } from '../core/firmware/contenedor.mjs';
 import { templateAddress, extraBlocks, readBlocks } from '../core/firmware/dsp.mjs';
 import { bl } from '../core/firmware/arm.mjs';
 import { fxRecipe, irRecipe } from '../core/firmware/l6td.mjs';
-import { readWav, resampleTo48k, prepareIr } from '../core/firmware/ir.mjs';
+import { readWav, resampleTo48k, prepareIr, micVariants, MICS, minPhaseFir } from '../core/firmware/ir.mjs';
 import { irWords, passthroughFrames, MAX_WORDS } from '../core/firmware/vivo.mjs';
 import { listEffects, loadEffect, EFFECTS_DIR } from '../core/firmware/efectos.mjs';
 import { buildFirmware } from '../core/firmware/construir.mjs';
@@ -78,6 +78,20 @@ test('live IR: one control pair per DSP message, USB frames never split a messag
   let total = 0;
   for (const f of frames) { const n = f.readUInt32LE(8); assert.ok(n <= MAX_WORDS && n % 3 === 0); assert.equal(f[7], 0x04); total += n; }
   assert.equal(total, w.length);
+});
+
+test('mic variants: 8 IRs from one, source mic kept as is, others recoloured by the mic curves', () => {
+  assert.equal(MICS.length, 8); assert.equal(MICS[0], '57 On Axis');
+  const x = Float64Array.from({ length: 600 }, (_, k) => Math.exp(-k / 50) * Math.sin(k * 1.7));
+  const v = micVariants(x, 384, 0);
+  assert.equal(v.length, 8);
+  assert.deepEqual([...v[0]], [...prepareIr(x, 384)]);
+  for (const h of v) assert.ok(Math.abs(h.reduce((s, y) => s + y * y, 0) - 1) < 1e-4);
+  assert.ok(v.slice(1).every(h => h.some((y, k) => Math.abs(y - v[0][k]) > 1e-3)));
+  // un filtro plano (0 dB) es un impulso
+  const g = minPhaseFir(new Float64Array(2049)); assert.ok(Math.abs(g[0] - 1) < 1e-9 && Math.abs(g[5]) < 1e-9);
+  // cambiar el mic de origen: esa posición queda igual a la IR original
+  assert.deepEqual([...micVariants(x, 384, 4)[4]], [...prepareIr(x, 384)]);
 });
 
 const PHF = process.env.HD_PHF;

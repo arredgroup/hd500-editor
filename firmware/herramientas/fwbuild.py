@@ -219,8 +219,41 @@ def preparar_ir(x, n):
     e = np.sqrt(np.sum(h ** 2)); h = h / e if e > 0 else h
     return h.astype(np.float32)
 
+def leer_wav48(path, n):
+    """WAV -> primeras n muestras a 48 kHz (sin recortar ni normalizar)."""
+    from scipy.io import wavfile
+    from scipy.signal import resample_poly
+    from math import gcd
+    fs, x = wavfile.read(path)
+    if x.ndim > 1: x = x[:, 0]
+    x = x.astype(np.float64)
+    if fs != 48000:
+        g = gcd(int(fs), 48000); x = resample_poly(x, 48000 // g, int(fs) // g)
+    return x[:n]
+
+CURVAS = json.load(open(os.path.join(AQUI, 'curvas_mic.json')))
+
+def fir_fase_minima(db, nfft=4096, taps=256):
+    c = np.fft.ifft(np.concatenate([db, db[-2:0:-1]]) * np.log(10) / 20).real
+    f = np.zeros(nfft); f[0] = c[0]; f[1:nfft // 2] = 2 * c[1:nfft // 2]; f[nfft // 2] = c[nfft // 2]
+    g = np.fft.ifft(np.exp(np.fft.fft(f))).real[:taps]
+    fade = taps // 4; k = np.arange(taps - fade, taps)
+    g[taps - fade:] *= 0.5 * (1 + np.cos(np.pi * (k - (taps - fade)) / fade))
+    return g
+
+def variantes_mic(x48, n, origen=0):
+    """8 IR (una por mic del pedal) desde una IR grabada con el mic 'origen' (ver core/firmware/ir.mjs)."""
+    hz = np.array(CURVAS['hz']); f = np.arange(2049) * 48000 / 4096
+    h = np.asarray(x48, np.float64)[:n]; out = []
+    for k in range(8):
+        if k == origen: out.append(preparar_ir(h, n)); continue
+        d = np.array(CURVAS['db'][k]) - np.array(CURVAS['db'][origen])
+        db = np.interp(np.log(np.maximum(f, 1e-9)), np.log(hz), d)
+        out.append(preparar_ir(np.convolve(h, fir_fase_minima(db))[:n], n))
+    return out
+
 # ------------------------------------------------------------------ principal
-def construir(phf_in, carpetas=(), cabs=(), identidad=False):
+def construir(phf_in, carpetas=(), cabs=(), identidad=False, mic_origen=None):
     """Devuelve (bytes del .phf nuevo, informe). cabs: [(nombre, [rutas WAV o arrays])]."""
     orig, img = phf_leer(phf_in)
     cab, secs, cola = l6ia_leer(img)
@@ -236,8 +269,12 @@ def construir(phf_in, carpetas=(), cabs=(), identidad=False):
             m = e['man']
             if m['tipo'] == 'cab-ir' and cabs:
                 ir = m['ir']
-                lista = [(nom, [leer_wav(x, ir['coeficientes']) if isinstance(x, str) else preparar_ir(np.asarray(x), ir['coeficientes'])
-                                for x in irs][:8]) for nom, irs in cabs]
+                n = ir['coeficientes']
+                def prep(irs):
+                    if len(irs) == 1 and isinstance(irs[0], str) and mic_origen is not None:
+                        return variantes_mic(leer_wav48(irs[0], n), n, mic_origen)   # una IR -> 8 variantes de mic
+                    return [leer_wav(x, n) if isinstance(x, str) else preparar_ir(np.asarray(x), n) for x in irs][:8]
+                lista = [(nom, prep(irs)) for nom, irs in cabs]
                 ids = td.anadir_cabs_ir(lista, ir)
                 cambios.append('cabs IR ' + ', '.join(f'{n} ({i:#x})' for (n, _), i in zip(cabs, ids)))
             elif m['tipo'] == 'fx' and 'modelo_l6td' in m:
@@ -267,10 +304,12 @@ if __name__ == '__main__':
     ap.add_argument('--efecto', action='append', default=[], help='carpeta de un efecto (con efecto.json)')
     ap.add_argument('--ir', action='append', default=[], help='"Nombre:ir1.wav,ir2.wav,..." (hasta 8 por cab)')
     ap.add_argument('--identidad', action='store_true')
+    ap.add_argument('--mic-origen', type=int, default=None,
+                    help='con UN solo WAV por cab: genera las 8 variantes de mic suponiendo que se grabó con este mic (0 = 57 On Axis)')
     a = ap.parse_args()
     cabs = [(s.split(':', 1)[0], s.split(':', 1)[1].split(',')) for s in a.ir]
     if cabs and not any(json.load(open(os.path.join(c, 'efecto.json')))['tipo'] == 'cab-ir' for c in a.efecto):
         sys.exit('--ir necesita el efecto conv_ir (--efecto efectos/conv_ir)')
-    salida, rep = construir(a.entrada, a.efecto, cabs, a.identidad)
+    salida, rep = construir(a.entrada, a.efecto, cabs, a.identidad, a.mic_origen)
     open(a.salida, 'wb').write(salida)
     print('\n'.join(rep + [f'escrito {a.salida} ({len(salida)} bytes)']))

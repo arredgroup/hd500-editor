@@ -29,7 +29,12 @@ incluye). Desde el editor: **Archivo ▸ Custom firmware (HD Desktop)…**
 
 1. Elige el `.phf` oficial.
 2. Activa los efectos que quieras (comparten 512 instrucciones de RAM de programa libres en el DSP).
-3. Añade cabs IR: 1 a 8 WAV por cab (cualquier frecuencia de muestreo y formato PCM/float; se pasan a 48 kHz con el
+3. Añade cabs IR: 1 a 8 WAV por cab. **Con un solo WAV**, la app genera las 8 variantes de micrófono (opción
+   *Mic variants*, activa por defecto): aplica a tu IR el color medio de cada mic del pedal relativo al mic con que la
+   grabaste (*Recorded with*, por defecto 57 On Axis; esa posición queda igual a tu IR). Las curvas se midieron en los
+   17 cabs gratuitos del pedal (`firmware/herramientas/curvas_mic.json`): con ellas el error frente al mic real baja de
+   3,2 a 2,2 dB de media por bandas de tercio de octava; es una aproximación, no un micrófono real.
+   Cada WAV puede tener cualquier frecuencia de muestreo y formato PCM/float (se pasan a 48 kHz con el
    mismo filtro que `scipy.signal.resample_poly`, se recortan a 384 muestras con un final suave y se normalizan a
    energía 1, para que todas suenen al mismo nivel).
 4. **Build firmware** guarda `<nombre>-custom.phf` y muestra el informe de verificación.
@@ -95,6 +100,7 @@ amplificadores pueden tener IR a la vez.
 | ARM emulado manda el programa al DSP | 50 032 palabras = original + 342 de bloques propios; memoria resultante idéntica salvo lo previsto |
 | ARM emulado carga un preset con el cab IR (cada micrófono) | elige la variante correcta y manda la receta al DSP |
 | DSP simulado arrancado con ese flujo | salida = convolución NumPy a **−132 dB**; 3,3 % del DSP |
+| Variantes de mic: el pedal elige la de cada micrófono | 57 On/Off, 4038, 87: −132 a −135 dB |
 | IR en vivo (2 tramas USB, 1152 palabras) | salida = nueva IR a **−133 dB** |
 | Decimador / Ganancia en un bloque FX del preset | salida = `referencia.py` a −90 / −96 dB (límite: el motor evalúa las curvas con ~2⁻¹⁵ de precisión) |
 | Con dos amplificadores | ambos caminos con IR, −130 dB cada uno |

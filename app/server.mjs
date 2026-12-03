@@ -6,7 +6,7 @@ import { Pod, SETS, PRESETS_PER_SET } from '../core/device.mjs';
 import { deviceVisible, prepareDevice, openDevice } from '../core/transport.mjs';
 import { buildFirmware } from '../core/firmware/construir.mjs';
 import { listEffects } from '../core/firmware/efectos.mjs';
-import { irFromWav } from '../core/firmware/ir.mjs';
+import { irFromWav, micVariantsFromWav, MICS } from '../core/firmware/ir.mjs';
 import { irWords, passthroughFrames, CAB_SLOT } from '../core/firmware/vivo.mjs';
 import { DemoPod } from './demo-device.mjs';
 const DEMO = !!process.env.HD500_DEMO; // pedal simulado, sem hardware
@@ -279,6 +279,7 @@ const routes = {
   // Construir no toca el pedal: el usuario aporta el .phf oficial y se devuelve uno nuevo para instalarlo
   // con el actualizador de Line 6. Ver docs/firmware-propio.md.
   'GET /api/firmware/effects': async () => listEffects(),
+  'GET /api/firmware/mics': async () => MICS,
   'POST /api/firmware/build': async ({ phf, effects = [], cabs = [] }) => {
     if (typeof phf !== 'string' || !phf) throw new Error('missing official firmware file (.phf)');
     if (!Array.isArray(effects) || effects.some(e => typeof e !== 'string' || !/^[\w-]+$/.test(e))) throw new Error('invalid effect list');
@@ -286,6 +287,11 @@ const routes = {
     const list = cabs.map(c => {
       const name = String(c?.name ?? '').trim().slice(0, 31); if (!name) throw new Error('each IR cab needs a name');
       if (!Array.isArray(c.irs) || !c.irs.length || c.irs.length > 8) throw new Error(`IR cab "${name}": 1 to 8 WAV files`);
+      // una sola IR + variantes: se generan las 8 de micrófono (color medio de cada mic del pedal)
+      if (c.variants && c.irs.length === 1) {
+        const from = Number(c.sourceMic ?? 0); if (!Number.isInteger(from) || from < 0 || from >= MICS.length) throw new Error('invalid source mic');
+        return { name, irs: micVariantsFromWav(Buffer.from(String(c.irs[0]), 'base64'), 384, from) };
+      }
       return { name, irs: c.irs.map(w => irFromWav(Buffer.from(String(w), 'base64'))) };
     });
     const r = buildFirmware(Buffer.from(phf, 'base64'), { effects, cabs: list });

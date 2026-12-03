@@ -78,7 +78,7 @@ os.environ['DSP_FLUJO'] = flujo
 sys.path.insert(0, SIM)
 from bloque_real import BloqueReal
 rng = np.random.default_rng(3); T = 24000; t = np.arange(T) / 48000
-x = (0.3 * rng.standard_normal(T) + 0.5 * np.sign(np.sin(2 * np.pi * 110 * t)) * np.exp(-3 * t)).astype(np.float32)
+x = float(os.environ.get('NIVEL', '1')) * (0.3 * rng.standard_normal(T) + 0.5 * np.sign(np.sin(2 * np.pi * 110 * t)) * np.exp(-3 * t)).astype(np.float32)
 C = 333e6 * 16 / 48000
 f32 = lambda w: struct.unpack('<f', struct.pack('<I', w))[0]
 
@@ -86,9 +86,12 @@ if modo == 'cab':
     blob = next(m for m in msgs if m['tipo'] == 5 and m['palabras'][0] & 0xFFFF == 0x21)
     print(f'3) ARM: {len(msgs)} mensajes; posición 0x21: modelo {blob["palabras"][3]:#x}')
     b = BloqueReal(msgs_f, slot=0x21); y = b.proceso(x)
-    h = F.leer_wav(sys.argv[6], 384)
+    # .npy = coeficientes exactos (p. ej. una variante de mic ya preparada); .wav = se prepara como en el constructor
+    h = np.load(sys.argv[6]) if sys.argv[6].endswith('.npy') else F.leer_wav(sys.argv[6], 384)
     yr = np.convolve(x.astype(np.float64), h.astype(np.float64))[:T]
     err = 20 * np.log10(np.linalg.norm(y - yr) / np.linalg.norm(yr))
+    if os.environ.get('V'):
+        for a0 in (0, 960, 4800, 12000): print(f'   desde {a0}: {20 * np.log10(np.linalg.norm((y - yr)[a0:]) / np.linalg.norm(yr[a0:])):.1f} dB; ganancia {np.dot(y[a0:], yr[a0:]) / np.dot(yr[a0:], yr[a0:]):.4f}')
     print(f'4) DSP: salida vs convolución NumPy: {err:.1f} dB; {100 * b.instr / (T // 16) / C:.1f} % del DSP')
     ok = err < -100
     if len(sys.argv) > 7:      # carga en vivo de otra IR por el comando USB 0x04 (palabras generadas por el editor)

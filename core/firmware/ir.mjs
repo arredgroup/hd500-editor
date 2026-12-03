@@ -64,3 +64,69 @@ export function prepareIr(x, n = 384) {
 }
 
 export function irFromWav(buf, n = 384) { const { rate, x } = readWav(buf); return prepareIr(resampleTo48k(x, rate, n), n); }
+
+// ---- variantes por micrófono -------------------------------------------------------------------------------
+// Con UNA IR se generan las 8 que espera el pedal (una por micrófono): se le aplica el color medio de cada mic
+// relativo al mic con que se grabó la IR ('origen'). Las curvas (dB por bandas de 1/3 de octava) se midieron en
+// los cabs gratuitos del pedal: firmware/herramientas/curvas_mic.json (curvas_mic.py). Filtro de fase mínima
+// de 256 coeficientes diseñado por cepstro (FFT de 4096). Referencia en Python: fwbuild.variantes_mic.
+import { readFileSync } from 'node:fs';
+export const MIC_CURVES = JSON.parse(readFileSync(new URL('../../firmware/herramientas/curvas_mic.json', import.meta.url), 'utf8'));
+export const MICS = MIC_CURVES.mics;
+const NFFT = 4096, TAPS = 256;
+
+function fft(re, im, inverse = false) {         // radix 2, en el lugar
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) {
+    let bit = n >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit;
+    if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; }
+  }
+  for (let len = 2; len <= n; len <<= 1) {
+    const ang = (inverse ? 2 : -2) * Math.PI / len;
+    for (let i = 0; i < n; i += len) for (let k = 0; k < len / 2; k++) {
+      const wr = Math.cos(ang * k), wi = Math.sin(ang * k), a = i + k, b = a + len / 2;
+      const tr = re[b] * wr - im[b] * wi, ti = re[b] * wi + im[b] * wr;
+      re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
+    }
+  }
+  if (inverse) for (let i = 0; i < n; i++) { re[i] /= n; im[i] /= n; }
+}
+
+/** Curva (dB) del mic 'to' relativa al mic 'from', interpolada en log-frecuencia sobre los bins de la FFT. */
+function curveDb(to, from) {
+  const hz = MIC_CURVES.hz, d = MIC_CURVES.db[to].map((v, i) => v - MIC_CURVES.db[from][i]), out = new Float64Array(NFFT / 2 + 1);
+  for (let k = 0; k <= NFFT / 2; k++) {
+    const f = k * 48000 / NFFT;
+    if (f <= hz[0]) out[k] = d[0];
+    else if (f >= hz[hz.length - 1]) out[k] = d[d.length - 1];
+    else { let i = 0; while (hz[i + 1] < f) i++; const t = Math.log(f / hz[i]) / Math.log(hz[i + 1] / hz[i]); out[k] = d[i] + t * (d[i + 1] - d[i]); }
+  }
+  return out;
+}
+
+/** Filtro de fase mínima (TAPS coeficientes) con la respuesta en magnitud dada (dB por bin). */
+export function minPhaseFir(db) {
+  const re = new Float64Array(NFFT), im = new Float64Array(NFFT);
+  for (let k = 0; k <= NFFT / 2; k++) { re[k] = db[k] * Math.LN10 / 20; if (k && k < NFFT / 2) re[NFFT - k] = re[k]; }
+  fft(re, im, true);                                    // cepstro real
+  for (let k = 1; k < NFFT / 2; k++) { re[k] *= 2; re[NFFT - k] = 0; } for (let k = 0; k < NFFT; k++) im[k] = 0;
+  fft(re, im);                                          // log del espectro de fase mínima
+  for (let k = 0; k < NFFT; k++) { const m = Math.exp(re[k]); [re[k], im[k]] = [m * Math.cos(im[k]), m * Math.sin(im[k])]; }
+  fft(re, im, true);
+  const g = new Float64Array(TAPS), fade = TAPS / 4;
+  for (let k = 0; k < TAPS; k++) g[k] = re[k] * (k < TAPS - fade ? 1 : 0.5 * (1 + Math.cos(Math.PI * (k - (TAPS - fade)) / fade)));
+  return g;
+}
+
+/** 8 IR (una por mic del pedal) a partir de una IR ya a 48 kHz grabada con el mic 'from' (índice en MICS). */
+export function micVariants(x48, n = 384, from = 0) {
+  const h = x48.subarray(0, Math.min(n, x48.length));
+  return MICS.map((_, to) => {
+    if (to === from) return prepareIr(h, n);
+    const g = minPhaseFir(curveDb(to, from)), y = new Float64Array(n);
+    for (let i = 0; i < n; i++) { let acc = 0; for (let j = Math.max(0, i - TAPS + 1); j <= i && j < h.length; j++) acc += h[j] * g[i - j]; y[i] = acc; }
+    return prepareIr(y, n);
+  });
+}
+
+export function micVariantsFromWav(buf, n = 384, from = 0) { const { rate, x } = readWav(buf); return micVariants(resampleTo48k(x, rate, n), n, from); }
