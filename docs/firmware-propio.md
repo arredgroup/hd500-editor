@@ -3,9 +3,9 @@
 > **English summary.** This fork adds a builder that takes the *official* POD HD Desktop firmware file (`.phf`,
 > supplied by you) and produces a new one with: user IR cabs (384-tap SIMD convolution on the SHARC DSP, ~3.3 % DSP
 > each), new effect models written in SHARC assembly, and a USB passthrough command to audition IRs live. Line 6's
-> DSP program and paid content are left untouched; code and models are only *added*. Everything was verified in
-> emulation (ARM bootloader + ARM firmware in Unicorn, DSP in a MAME-derived SHARC simulator), **not yet on real
-> hardware**. See "Riesgos" before flashing.
+> DSP program and paid content are left untouched; code and models are only *added*. Verified in emulation
+> (ARM bootloader + ARM firmware in Unicorn, DSP in a MAME-derived SHARC simulator) and **on a real POD HD Desktop**
+> (Dec 2026: official firmware reinstalled, then a user IR replacing a cab, installed from the app in 45 s).
 
 Este documento explica qué hace el firmware propio, cómo generarlo e instalarlo, cómo volver al oficial, qué se
 verificó y qué no. Para escribir efectos nuevos, ver [`firmware/README.md`](../firmware/README.md).
@@ -122,7 +122,14 @@ La convolución guarda los coeficientes en la posición *compañera* del cab que
 `0xC18B8`, camino B → `0xE0415`): están en otro bloque de RAM que la historia, sin conflictos de acceso, y así ambos
 amplificadores pueden tener IR a la vez.
 
-## Qué se verificó (sin hardware)
+## Qué se verificó
+
+**En la pedalera real (POD HD Desktop, macOS 15 en Apple Silicon, diciembre de 2026):** reinstalación del firmware
+oficial con el instalador de la app (45 s; el pedal arranca, presets y setlists intactos) y firmware propio con una IR
+del usuario reemplazando "412 Greenback 25" con variantes por micrófono: el cab aparece como "Palau IR" y suena con
+la IR. El sondeo previo de sólo lectura detectó que los mensajes al ARM llevan la dirección 0x40 (0x41 es el DSP).
+
+**En emulación:**
 
 `firmware/pruebas/e2e.py` (necesita tu `.phf` y un volcado de la flash de tu pedal; ninguno se distribuye):
 
@@ -149,11 +156,9 @@ amplificadores pueden tener IR a la vez.
 
 ## Riesgos y límites conocidos
 
-- **No probado en el pedal real.** El simulador cuenta instrucciones, no ciclos; los accesos SIMD a direcciones
-  impares y la temporización reales podrían diferir.
-- El instalador se reconstruyó del código del pedal y se probó **en emulación**: el formato exacto de los paquetes USB
-  y los tiempos reales (borrado de 1,5 MB de L6TD: decenas de segundos) no se han probado en el pedal. El primer
-  intento conviene hacerlo reinstalando el `.phf` **oficial**.
+- Los efectos propios (Decimador, Ganancia) sólo se han probado en emulación; la convolución IR, también en el pedal.
+- El instalador funcionó en una POD HD Desktop real; no se ha probado un corte de corriente o de USB a mitad de
+  instalación en hardware (sí en emulación).
 - La pantalla del pedal muestra los nombres de perilla del modelo donante, no los del efecto.
 - Las ids de plantilla libres y las direcciones dependen de la versión de firmware: el constructor verifica que todo
   esté libre en **tu** `.phf` y se niega si algo no cuadra (también si el `.phf` ya era propio).

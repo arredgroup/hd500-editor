@@ -2,7 +2,8 @@
 // firmware del pedal (el mismo que usa Line 6 Monkey a través de su driver). Reconstruido del código del pedal y
 // verificado en emulación con firmware/pruebas/emular_instalacion.py (ver docs/firmware-propio.md, "Instalar").
 //
-// Mensajes (palabra0 = 0x41<<24 | servicio<<16 | nº de palabras que siguen; luego una etiqueta y el comando):
+// Mensajes (palabra0 = 0x40<<24 | servicio<<16 | nº de palabras que siguen; luego una etiqueta y el comando).
+// 0x40 es la dirección del procesador ARM (0x41 iría al DSP): comprobado en la pedalera real con la identificación.
 //   servicio 2, cmd 3  [0xFF010000, 0x57E6C6B6]   detener el motor de audio (StopHWEngine del driver de Line 6)
 //   servicio 3, cmd 2                             pasar al modo actualización (el 1er mensaje en ese modo lo inicia)
 //   servicio 3, cmd 5  [región, tipo, n, suma, fletcher, 4, 0]   preparar región (exige la otra copia ARM válida)
@@ -16,7 +17,7 @@ import { readPhf, readL6ia, sums, armSection, l6tdSection } from './contenedor.m
 
 export const TAG = 0x00000801;              // byte bajo = destino de la respuesta (el ordenador)
 export const PACKET_WORDS = 64;             // como Monkey: 256 bytes por paquete
-const msg = (service, words) => [((0x41 << 24) | (service << 16) | words.length) >>> 0, ...words.map(w => w >>> 0)];
+const msg = (service, words) => [((0x40 << 24) | (service << 16) | words.length) >>> 0, ...words.map(w => w >>> 0)];
 /** Servicio 2, cmd 2 [0xFF000000]: identificación (sólo lectura); el pedal responde con su id 0x02620000. */
 export const identify = () => msg(2, [0x00010002, 0xFF000000]);
 export const stopEngine = () => msg(2, [0x00010003, 0xFF010000, 0x57E6C6B6]);

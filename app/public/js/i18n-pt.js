@@ -599,4 +599,5 @@ export const PT = {
  "New IR cab ": "Novo cab de IR",
  "Paid (locked)": "Pago (bloqueado)",
  "Amp": "Amp",
+ "Experimental: tested on a POD HD Desktop. Keep the official .phf to go back.": "Experimental: testado numa POD HD Desktop. Guarde o .phf oficial para voltar.",
 };

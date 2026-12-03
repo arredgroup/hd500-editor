@@ -98,8 +98,8 @@ test('mic variants: 8 IRs from one, source mic kept as is, others recoloured by 
 });
 
 test('installer: message framing and reply checks', () => {
-  assert.deepEqual(stopEngine(), [0x41020003, 0x00010003, 0xFF010000, 0x57E6C6B6]);
-  assert.deepEqual(enterUpdate(), [0x41030002, 0x801, 2]);
+  assert.deepEqual(stopEngine(), [0x40020003, 0x00010003, 0xFF010000, 0x57E6C6B6]);
+  assert.deepEqual(enterUpdate(), [0x40030002, 0x801, 2]);
   const ok = toFrame([0x01030002, 0x840, 0]), bad = toFrame([0x01030003, 0x840, 0xfffffffd, 0]);
   assert.equal(checkReply('data', ok).ok, true); assert.equal(checkReply('data', bad).ok, false);
   assert.equal(checkReply('begin', toFrame([0x0103000b, 0x840, 0x20, 4, 1, 0x2710, 2, 0x1388, 3, 0x1388, 4, 1])).ok, true);

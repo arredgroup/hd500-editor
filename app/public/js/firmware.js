@@ -99,7 +99,7 @@ export function confirmInstall(extra = null) {
       h('p', {}, 'This writes the firmware into the pedal (main program and model table only; your presets and the backup copy are not touched). It takes a few minutes.'),
       h('ul', {}, h('li', {}, 'Do not unplug the pedal or close the app until it finishes.'),
         h('li', {}, 'If it is interrupted while writing the main program, the pedal starts from its backup copy: power-cycle it and install again.'),
-        h('li', {}, 'Experimental: verified in emulation, not yet on real hardware. Keep the official .phf to go back.')),
+        h('li', {}, 'Experimental: tested on a POD HD Desktop. Keep the official .phf to go back.')),
       h('label', {}, h('input', { type: 'checkbox', id: 'fw-ack' }), ' I understand the risks'),
       h('div', { class: 'ios-action' }, h('button', { type: 'button', onClick: () => res(document.getElementById('fw-ack')?.checked) }, 'Install')));
     modal('Install firmware on the pedal', box, { onClose: () => res(false) });
